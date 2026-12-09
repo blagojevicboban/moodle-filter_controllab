@@ -37,6 +37,8 @@ export const PLANTS = {
     'first_order_dead': {q: ['gain'], ms: ['tauMs', 'deadMs']},
     'second_order': {q: ['gain'], ms: ['tau1Ms', 'tau2Ms']},
     integrator: {q: ['gain'], ms: []},
+    'dc_speed': {q: ['gain'], ms: ['tauMs']},
+    'dc_position': {q: ['gain'], ms: ['tauMs']},
 };
 
 /** Parameters of every block type. A source block has no input. */
@@ -217,6 +219,35 @@ function badMeta(meta) {
 }
 
 /**
+ * Check optional plant extras (load disturbance, tachogenerator kv, armature uMax).
+ *
+ * @param {object} plant model.plant
+ * @returns {(string|null)}
+ */
+function badPlantExtras(plant) {
+    if (plant.load !== undefined) {
+        const l = plant.load;
+        if (!l || typeof l !== 'object' || Array.isArray(l)
+            || !Number.isInteger(l.atMs) || l.atMs < 0 || l.atMs > MAX_MS || parseQ(l.value) === null) {
+            return 'load';
+        }
+    }
+    if (plant.kv !== undefined) {
+        const kv = parseQ(plant.kv);
+        if (kv === null || kv < 0) {
+            return 'kv';
+        }
+    }
+    if (plant.uMax !== undefined) {
+        const uMax = parseQ(plant.uMax);
+        if (uMax === null || uMax <= 0) {
+            return 'uMax';
+        }
+    }
+    return null;
+}
+
+/**
  * Check the meta object and the plant.
  *
  * @param {object} model parsed JSON
@@ -231,7 +262,7 @@ function badHead(model) {
     if (!plant || typeof plant !== 'object' || !Object.prototype.hasOwnProperty.call(PLANTS, plant.type)) {
         return 'plant type';
     }
-    const bad = badParam(plant, PLANTS[plant.type]) || badCoords(plant);
+    const bad = badParam(plant, PLANTS[plant.type]) || badPlantExtras(plant) || badCoords(plant);
     if (bad !== null) {
         return 'plant ' + bad;
     }

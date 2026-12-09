@@ -293,6 +293,36 @@ export function simCases() {
                 links: [['sp', 'sum.1'], ['plant', 'sum.2'], ['sum', 'rel'], ['rel', 'plant']],
             },
         },
+        // DC speed servo with load disturbance.
+        {
+            name: 'dc_speed_load',
+            model: {
+                schema: 'controllab-v1',
+                meta: {dtMs: 20, durationMs: 8000},
+                plant: {type: 'dc_speed', gain: '10', tauMs: 800, uMax: '24', load: {atMs: 4000, value: '30'}},
+                blocks: [
+                    {id: 'sp', type: 'step', from: '0', to: '100', atMs: 200},
+                    {id: 'sum', type: 'sum', signs: '+-'},
+                    {id: 'reg', type: 'pid', kp: '0.5', ti: '1', td: '0', limits: ['-24', '24'], antiWindup: true},
+                ],
+                links: [['sp', 'sum.1'], ['plant', 'sum.2'], ['sum', 'reg'], ['reg', 'plant']],
+            },
+        },
+        // DC position servo with tachogenerator cascade kv and load disturbance.
+        {
+            name: 'dc_position_cascade',
+            model: {
+                schema: 'controllab-v1',
+                meta: {dtMs: 20, durationMs: 6000},
+                plant: {type: 'dc_position', gain: '15', tauMs: 400, kv: '0.08', uMax: '24', load: {atMs: 3000, value: '10'}},
+                blocks: [
+                    {id: 'sp', type: 'step', from: '0', to: '90', atMs: 200},
+                    {id: 'sum', type: 'sum', signs: '+-'},
+                    {id: 'reg', type: 'pid', kp: '0.6', ti: '0', td: '0.1', limits: ['-24', '24'], antiWindup: true},
+                ],
+                links: [['sp', 'sum.1'], ['plant', 'sum.2'], ['sum', 'reg'], ['reg', 'plant']],
+            },
+        },
     ];
     return models.map(({name, model}) => {
         const res = simulate(model);

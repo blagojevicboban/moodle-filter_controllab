@@ -122,6 +122,16 @@ Each check has `type`, optional `weight` (positive number, default `1`), and opt
   `checkSensitivity` / `checkHysteresis`, and optional catalog selection (`expectedKind`).
 - `fault_id` (phase C): checks student's fault diagnosis (`model.sensorbench.faultGuess === expectedFault`) and optionally
   `requireReplaced` (student replaced the faulty sensor with a healthy one).
+- `servo_target` (phase D): checks that for every sample with `tMs >= atMs`, `|y(t) - target| <= window`, and optionally
+  checks `maxOvershootPct`, `maxOscillation` (peak-to-peak `y` for `tMs >= atMs`), and `lockedIntact`.
+
+## DC motor servosystems (phase D)
+
+- `dc_speed` (`gain`, `tauMs`, optional `load: {atMs, value}`, optional `uMax`): DC motor angular speed plant. When
+  `tMs >= load.atMs`, `load.value` is subtracted from `gain * uEff` before Euler stepping.
+- `dc_position` (`gain`, `tauMs`, optional `kv`, optional `uMax`, optional `load: {atMs, value}`): DC motor position servo
+  with internal speed state `x1` and shaft angle `x2 = integral(x1) dt`. Optional `kv` applies inner-loop tachogenerator
+  velocity feedback `uEff = u - kv * x1` before armature saturation `uMax`. Output is `x2`.
 
 ## Measuring transducers and Sensorbench (phase C)
 

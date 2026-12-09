@@ -33,6 +33,7 @@ import {
     removeBlock, removeLink, setClassification, setLinkLabel, updateBlockParam,
 } from './modelops';
 import {findPreset, PRESETS} from './presets';
+import {renderScene} from './scene';
 import {drawScope} from './scope';
 import {renderSensorbench} from './sensorbench';
 import {t} from './strings';
@@ -91,6 +92,7 @@ export class Workspace {
         this.showControl = true;
         this.benchInput = null;
         this.benchDir = 'up';
+        this.stopScene = null;
         this.history = new History();
         this.changeCallback = null;
         this.ready = this.render();
@@ -241,6 +243,11 @@ export class Workspace {
         this.root.querySelector('[data-region="topology"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="inspector"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="tuner"]')?.classList.add('d-none');
+        if (this.stopScene) {
+            this.stopScene();
+            this.stopScene = null;
+        }
+        this.root.querySelector('[data-region="scene"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="sensorbench"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="scope-chart"]')?.replaceChildren();
         this.root.querySelector('[data-region="scope-metrics"]')?.replaceChildren();
@@ -403,6 +410,10 @@ export class Workspace {
             steadyError: t('metric_sse'),
             iae: t('metric_iae'),
         }, this.showControl);
+        if (this.stopScene) {
+            this.stopScene();
+        }
+        this.stopScene = renderScene(this.root.querySelector('[data-region="scene"]'), this.program, result);
     }
 
     /**

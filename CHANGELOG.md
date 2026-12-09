@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 - 2026-12-09 (alpha, phase D)
+- DC motor servo plants in Q16 (`dc_speed` and `dc_position`) with armature saturation (`uMax`), step load-torque
+  disturbance (`load: {atMs, value}`), and inner-loop tachogenerator velocity feedback (`kv`).
+- Interactive SVG servo scenes (`ui/scene.js`): position servo arm dial and speed servo rotor + gauge bar with Play/Pause
+  and time scrubber driven solely by the precomputed simulation trace.
+- Phase D presets (`p14_speed_servo`, `p15_position_servo`, `p16_cascade_servo`), extended golden simulation cases, and
+  EN/SR strings.
+
 ## 0.4.0 - 2026-12-09 (alpha, phase C)
 - Measuring transducer engine (`engine/sensors.js`) covering 10 transducers in Q16 fixed-point: linear, Pt100, NTC 10k,
   type-K thermocouple, rotary potentiometer, incremental encoder, DC tachogenerator, pressure (4-20 mA), level (4-20 mA),

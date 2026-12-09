@@ -241,8 +241,13 @@ function compilePlant(plant, dtMs, dtSecQ) {
         delayLen: 0,
         delayBuf: [],
         delayHead: 0,
+        loadAtMs: plant.load ? plant.load.atMs : null,
+        loadVal: plant.load ? parseQ(plant.load.value) : 0,
+        kv: plant.kv !== undefined ? parseQ(plant.kv) : 0,
+        uMax: plant.uMax !== undefined ? parseQ(plant.uMax) : 0,
     };
-    if (plant.type === 'first_order' || plant.type === 'first_order_dead') {
+    if (plant.type === 'first_order' || plant.type === 'first_order_dead'
+        || plant.type === 'dc_speed' || plant.type === 'dc_position') {
         p.alpha1 = ratioQ(dtMs, plant.tauMs);
     }
     if (plant.type === 'first_order_dead') {
@@ -261,30 +266,46 @@ function compilePlant(plant, dtMs, dtSecQ) {
  *
  * @param {object} p compiled plant
  * @param {number} u input (Q16)
+ * @param {number} tMs current time in ms
  */
-function stepPlant(p, u) {
+function stepPlant(p, u, tMs) {
+    let uEff = p.uMax > 0 ? clampq(u, -p.uMax, p.uMax) : u;
+    const loadQ = p.loadAtMs !== null && tMs >= p.loadAtMs ? p.loadVal : 0;
     if (p.type === 'integrator') {
-        p.x1 = addq(p.x1, mulq(mulq(p.gain, u), p.dtSecQ));
+        p.x1 = addq(p.x1, mulq(subq(mulq(p.gain, uEff), loadQ), p.dtSecQ));
         return;
     }
-    if (p.type === 'first_order') {
-        const dx = mulq(subq(mulq(p.gain, u), p.x1), p.alpha1);
+    if (p.type === 'first_order' || p.type === 'dc_speed') {
+        const dx = mulq(subq(subq(mulq(p.gain, uEff), loadQ), p.x1), p.alpha1);
         p.x1 = addq(p.x1, dx);
         return;
     }
+    if (p.type === 'dc_position') {
+        if (p.kv > 0) {
+            uEff = subq(uEff, mulq(p.kv, p.x1));
+            if (p.uMax > 0) {
+                uEff = clampq(uEff, -p.uMax, p.uMax);
+            }
+        }
+        const dx1 = mulq(subq(subq(mulq(p.gain, uEff), loadQ), p.x1), p.alpha1);
+        const dx2 = mulq(p.x1, p.dtSecQ);
+        p.x1 = addq(p.x1, dx1);
+        p.x2 = addq(p.x2, dx2);
+        return;
+    }
     if (p.type === 'first_order_dead') {
-        let uDel = u;
+        let uDel = uEff;
         if (p.delayLen > 0) {
             uDel = p.delayBuf[p.delayHead];
-            p.delayBuf[p.delayHead] = u;
+            p.delayBuf[p.delayHead] = uEff;
             p.delayHead = (p.delayHead + 1) % p.delayLen;
         }
-        const dx = mulq(subq(mulq(p.gain, uDel), p.x1), p.alpha1);
+        const dx = mulq(subq(subq(mulq(p.gain, uDel), loadQ), p.x1), p.alpha1);
         p.x1 = addq(p.x1, dx);
         return;
     }
     if (p.type === 'second_order') {
-        const dx1 = mulq(subq(mulq(p.gain, u), p.x1), p.alpha1);
+        const dx1 = mulq(subq(subq(mulq(p.gain, uEff), loadQ), p.x1), p.alpha1);
         const dx2 = mulq(subq(p.x1, p.x2), p.alpha2);
         p.x1 = addq(p.x1, dx1);
         p.x2 = addq(p.x2, dx2);
@@ -441,7 +462,7 @@ export function simulate(model) {
     const vals = new Map();
     for (let k = 0; k <= steps; k++) {
         const tMs = k * dtMs;
-        const y = plant.type === 'second_order' ? plant.x2 : plant.x1;
+        const y = plant.type === 'second_order' || plant.type === 'dc_position' ? plant.x2 : plant.x1;
         vals.set(PLANT_ID, y);
         for (const id of order) {
             vals.set(id, evalBlock(compiled.get(id), tMs, k, dtSecQ, vals, inputs));
@@ -450,7 +471,7 @@ export function simulate(model) {
         const sp = spId !== null ? vals.get(spId) : 0;
         samples.push({tMs, sp, y, u});
         if (k < steps) {
-            stepPlant(plant, u);
+            stepPlant(plant, u, tMs);
         }
     }
     return {samples, metrics: computeMetrics(model, samples, dtSecQ)};

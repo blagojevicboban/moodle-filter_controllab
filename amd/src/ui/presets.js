@@ -340,6 +340,94 @@ export const PRESETS = [
             constraints: {mode: 'sensorbench', hideFault: true, locked: ['sp', 'plant']},
         },
     },
+    {
+        id: 'p14_speed_servo',
+        group: 'servos',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'DC motor speed servo',
+                description: 'Closed-loop DC motor speed control with PI controller, armature saturation (+/-24 V) and ' +
+                    'a step load-torque disturbance at t = 4 s.',
+                dtMs: 20,
+                durationMs: 8000,
+            },
+            plant: {type: 'dc_speed', gain: '10', tauMs: 800, uMax: '24', load: {atMs: 4000, value: '30'}},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '100', atMs: 200},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '0.5', ti: '1', td: '0', limits: ['-24', '24'], antiWindup: true},
+                {id: 'tg', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['tg', 'sum.2', 'ωm(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'tg', 'ω(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p15_position_servo',
+        group: 'servos',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'DC motor position servo',
+                description: 'Position servo driving a mechanical arm to a 90 deg target with PD/PID control, actuator ' +
+                    'saturation and a load disturbance at t = 3 s.',
+                dtMs: 20,
+                durationMs: 6000,
+            },
+            plant: {type: 'dc_position', gain: '15', tauMs: 400, uMax: '24', load: {atMs: 3000, value: '10'}},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '90', atMs: 200},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '0.6', ti: '0', td: '0.15', limits: ['-24', '24'], antiWindup: true},
+                {id: 'enc', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'θref(t)'],
+                ['enc', 'sum.2', 'θm(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'enc', 'θ(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p16_cascade_servo',
+        group: 'servos',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Cascade position servo with tachogenerator',
+                description: 'Position servo with inner-loop tachogenerator velocity damping (kv = 0.08) and load torque ' +
+                    'at t = 3 s. Tune the PID controller to reach 90 deg cleanly without oscillation.',
+                dtMs: 20,
+                durationMs: 6000,
+            },
+            plant: {type: 'dc_position', gain: '15', tauMs: 400, kv: '0.08', uMax: '24', load: {atMs: 3000, value: '12'}},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '90', atMs: 200},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '0.8', ti: '2', td: '0.1', limits: ['-24', '24'], antiWindup: true},
+                {id: 'enc', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'θref(t)'],
+                ['enc', 'sum.2', 'θm(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'enc', 'θ(t)'],
+            ],
+            constraints: {locked: ['sp', 'sum', 'enc', 'plant']},
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
 ];
 
 /**
