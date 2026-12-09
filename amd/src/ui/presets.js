@@ -198,6 +198,85 @@ export const PRESETS = [
             constraints: {mode: 'classify', hideAnalysis: true},
         },
     },
+    {
+        id: 'p08_process_dynamics',
+        group: 'regulation',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Second-order process dynamics',
+                description: 'Open-loop step response of a second-order lag process (two time constants tau1 and tau2). ' +
+                    'Observe the S-shaped response curve and settling time.',
+                dtMs: 20,
+                durationMs: 40000,
+            },
+            plant: {type: 'second_order', gain: '2', tau1Ms: 5000, tau2Ms: 3000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '10', atMs: 1000},
+            ],
+            links: [['sp', 'plant', 'u(t)']],
+            classification: {loop: 'open', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p09_pid_actions',
+        group: 'regulation',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Compare P, PI, PD and PID actions',
+                description: 'Switch between P, PI, PD and PID modes in the tuner below and compare steady-state error, ' +
+                    'overshoot and settling time on a thermal process with dead time.',
+                dtMs: 20,
+                durationMs: 60000,
+            },
+            plant: {type: 'first_order_dead', gain: '1', tauMs: 8000, deadMs: 1200},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '50', atMs: 1000},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '2', ti: '0', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p10_zn_tuning',
+        group: 'exercises',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Ziegler-Nichols PID tuning',
+                description: 'Start in P mode (Ti=0, Td=0) and raise Kp until sustained oscillations appear to find Ku and Tu, ' +
+                    'then compute and enter PID parameters to achieve fast settling with low overshoot.',
+                dtMs: 20,
+                durationMs: 60000,
+            },
+            plant: {type: 'first_order_dead', gain: '1.5', tauMs: 6000, deadMs: 1000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '40', atMs: 1000},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '1', ti: '0', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            constraints: {locked: ['sp', 'sum', 'pv', 'plant']},
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
 ];
 
 /**

@@ -1,116 +1,119 @@
-# ControlLab semantics (phase A)
+# ControlLab semantics (phase B)
 
-This file is the single source of truth for how a `controllab-v1` model is validated, analysed and calculated. The JavaScript
+This file is the single source of truth for how a `controllab-v1` model is validated, analysed and simulated. The JavaScript
 engine (`amd/src/engine`) and the PHP engine of `qtype_controllab` must both follow it, and every golden case runs through
 both. Settle a doubt here before writing code.
 
 ## Status
 
 - Phase 0: Q16 arithmetic (`fixed.js` / `fixed.php`) and core model validation (`model.js` / `program.php`).
-- Phase A: signal labels on links, optional layout coordinates, technical documentation (`meta.description`), system
-  classification (`classification`), editing constraints (`constraints`), structural topology analysis (`analyzeTopology`),
-  and server-side `topology` and `classify` checks in `qtype_controllab`.
-- Phase B (planned): time-domain simulation (`sim.js` / `simulator.php`) and step-response metrics.
+- Phase A: signal labels, optional layout coordinates, technical documentation, classification, constraints, structural
+  topology analysis, and server-side `topology` and `classify` checks.
+- Phase B: deterministic Q16 time-domain simulation (`sim.js` / `simulator.php`), step-response metrics, oscilloscope, live
+  PID tuner, and server-side `step_response`, `stable` and `tune` checks.
 
 ## Numbers
 
-- Every value is a Q16 integer: the real number times 65536, limited to +-2147483647 (about +-32767.99998). A result outside
-  the range saturates; it never wraps.
-- A model gives numbers as decimal strings: an optional minus, at most 5 integer digits, at most 6 fraction digits ("1.5",
-  "-0.25"). Extra digits are truncated toward zero when converted. No exponents, no plus sign.
-- Multiplication and division truncate toward zero. Division by zero is a model error, not a value.
-- Times are integer milliseconds (0 to 600000). The step `meta.dtMs` is 1 to 100 ms; `meta.durationMs` is the length of one run.
+- Every value is a Q16 integer: the real number times 65536 (`ONE = 65536`), limited to `+-2147483647` (`SAT`, about
+  `+-32767.99998`). Results outside the range saturate; they never wrap.
+- A model gives numbers as decimal strings: an optional minus, at most 5 integer digits, at most 6 fraction digits (`"1.5"`,
+  `"-0.25"`). Extra digits are truncated toward zero when converted. No exponents, no plus sign.
+- Multiplication (`mulq`) and division (`divq`) truncate toward zero. Division by zero is a model error, not a value.
+- `ratioQ(num, den)` computes `sat(trunc(num * 65536 / den))` in 64-bit integer / `BigInt` arithmetic so `dtMs / tauMs` and
+  `dtMs / 1000` have no intermediate rounding error.
+- Times are integer milliseconds (`0` to `600000`). `meta.dtMs` is `1` to `100` ms; `meta.durationMs` is the run length.
 
 ## Model structure (`controllab-v1`)
 
 - `schema`: must be `"controllab-v1"`.
-- `meta`: object with integer `dtMs` (1..100), integer `durationMs` (`dtMs`..600000), optional string `title`, optional string
-  `description` (technical documentation shown alongside the diagram).
+- `meta`: object with integer `dtMs` (`1..100`), integer `durationMs` (`dtMs..600000`), optional string `title`, optional
+  string `description`.
 - `plant`: object with `type` in `{first_order, first_order_dead, second_order, integrator}`, type-specific Q16/ms parameters,
   and optional non-negative integer coordinates `x`, `y`.
 - `blocks`: array of block objects, each with unique `id` (`/^[A-Za-z][A-Za-z0-9_]*$/`, never `"plant"`), `type`,
-  type-specific parameters, optional non-negative integer coordinates `x`, `y`, and optional string `label`.
+  type-specific parameters, optional non-negative integer coordinates `x`, `y`.
 - `links`: array of `[from, to]` or `[from, to, label]`. `from` is a node id (no port suffix). `to` is `"id"` or `"id.port"`
-  (port `1..4`; required when the target is a `sum` block). Optional `label` is a signal name string (at most 32 characters,
-  for example `"w(t)"`, `"e(t)"`, `"u(t)"`, `"y(t)"`). Duplicate target inputs and algebraic loops (a directed cycle not
-  passing through `plant`) are rejected.
-- `classification` (optional object): student or author classification of the system:
-  - `loop`: `"open"` or `"closed"`
-  - `domain`: `"analog"` or `"digital"`
-  - `signal`: `"continuous"`, `"discrete"`, or `"binary"`
-- `constraints` (optional object):
-  - `locked`: array of node ids (block ids or `"plant"`) that cannot be edited or deleted in the editor.
-  - `mode`: `"sandbox"`, `"readonly"`, or `"classify"`.
-  - `hideAnalysis`: boolean; when true, hides the automatic open/closed badge in the UI.
+  (port `1..4`; required when the target is a `sum` block). Optional `label` is a signal name string (at most 32 characters).
+  Duplicate target inputs and algebraic loops (a directed cycle not passing through `plant`) are rejected.
+- `classification` (optional object): `loop` (`"open"` | `"closed"`), `domain` (`"analog"` | `"digital"`), `signal`
+  (`"continuous"` | `"discrete"` | `"binary"`).
+- `constraints` (optional object): `locked` (array of node ids), `mode` (`"sandbox"` | `"readonly"` | `"classify"`),
+  `hideAnalysis` (bool).
 
-## Topology analysis (phase A)
-
-Given a valid `controllab-v1` model, the directed graph has vertices `blocks ∪ {plant}` and one directed edge per link
-`from -> to`.
-
-- **Closed loop (`closedLoop`)**: true iff there is a non-empty directed path from `plant` back to `plant`. Otherwise the
-  system is open-loop (`closedLoop = false`).
-- **Negative feedback (`negativeFeedback`)**: true iff there exists a `sum` block `S` and an input port `p` of `S` with sign
-  `'-'` such that there is a directed path from `plant` into `S.p` (not passing through `plant` in between) and a directed
-  path from `S` to `plant`.
-- **Connected source (`hasSourceToPlant`)**: true iff at least one source block (`step`, `ramp`, `const`) has a directed path
-  to `plant`.
-
-## Grading checks in `qtype_controllab` (phase A)
-
-Each question has a JSON array of weighted checks. Each check has `type`, optional `weight` (positive number, default `1`),
-and optional `label`. The total score fraction is `sum(passed_i * weight_i) / sum(weight_i)` (or `0` when the array is empty).
-
-### `topology` check
-
-All specified criteria must hold:
-
-- `closedLoop` (optional bool): matches `analyzeTopology(model).closedLoop`.
-- `negativeFeedback` (optional bool): matches `analyzeTopology(model).negativeFeedback`.
-- `connectedToPlant` (optional bool): matches `analyzeTopology(model).hasSourceToPlant`.
-- `requiredTypes` (optional array): each entry is either a block type string (requires at least 1 block of that type) or an
-  object `{type, min?, max?}` constraining the count of blocks of that type.
-- `requiredLinks` (optional array of `[fromSpec, toSpec]`): each pair must match at least one link in the model. An endpoint
-  spec is either an exact node id (`"plant"`, `"sp"`, `"sum.2"`) or `"@<type>"` / `"@<type>.<port>"` matching any block of
-  that type (allowing equivalent topologies regardless of student-chosen block IDs).
-- `lockedIntact` (optional bool, default `true` when the starting model has `constraints.locked`): every locked node in the
-  starting model must still exist in the submitted model with the same `type` and parameters.
-
-### `classify` check
-
-- `expected` (required non-empty object): subset of `{loop, domain, signal}` with valid classification values.
-- Passes iff for every key in `expected`, `model.classification[key] === expected[key]`.
-
-## Time and the step (phase B)
+## Time and simulation step (phase B)
 
 The process is continuous, the calculation is discrete: one step every `dtMs` of virtual time, explicit (forward) Euler
-integration. Wall-clock time never affects a result. Animation only draws what is already calculated.
+integration. Wall-clock time never affects a result.
 
-A first-order lag with time constant tau is stable and meaningful only when `tauMs >= 5 * dtMs`; every `tauMs`, `tau1Ms` and
-`tau2Ms` is checked against that when the model is validated. Dead time `deadMs` is a whole number of steps (a multiple of
-`dtMs`), implemented as a delay line.
+- Number of steps: `N = trunc(durationMs / dtMs)`, evaluated at `k = 0, 1, ..., N` (`tMs = k * dtMs`, `N + 1` samples).
+- `dtSecQ = ratioQ(dtMs, 1000)`.
+- Initial state at `k = 0`: plant states `x1 = 0`, `x2 = 0`, delay buffer filled with `0`s; PID integral `I = 0`, `prevE = 0`,
+  filtered derivative `D = 0`; relay state `parseQ(block.low)`.
 
-## Order of calculation in one step (phase B)
+### Order of calculation in step `k`
 
-1. Source blocks (step, ramp, const) give their value for the time of the step.
-2. Blocks are calculated in the order of the signal flow from the sources to the plant input (a topological order).
-3. The plant takes its input and advances by one step; its output is the value the next step sees.
+1. Read the current plant output `y` (at `k = 0`, `y = 0`).
+2. Evaluate all blocks in deterministic topological order (breaking loops at `plant`; ties broken by `model.blocks` order):
+   - `const`: `parseQ(value)`.
+   - `step`: `tMs >= atMs ? parseQ(to) : parseQ(from)`.
+   - `ramp`: `fromQ` for `tMs <= atMs`; `toQ` for `durMs === 0` or `tMs >= atMs + durMs`; otherwise
+     `addq(fromQ, mulq(subq(toQ, fromQ), ratioQ(tMs - atMs, durMs)))`.
+   - `sum`: start at `0`; for each port `p = 1..len(signs)`, add or subtract the connected input (`0` if unconnected).
+   - `gain`: `mulq(in, parseQ(k))`.
+   - `saturation`: `clampq(in, parseQ(lo), parseQ(hi))`.
+   - `sensor`: for `kind === "linear"` (default), pass-through `in`.
+   - `relay`: if `in >= onQ` set `state = highQ`; else if `in <= offQ` set `state = lowQ`; output `state`.
+   - `pid` (ISA form `kp * (e + (1/ti) * integral(e) + td * de/dt)`):
+     - `e = in`.
+     - Derivative term with first-order filter (`N = 10`, `Tf = td / 10`): at `k = 0` or `tdQ <= 0`, `D = 0`. For `k > 0`
+       and `tdQ > 0`: `de = divq(subq(e, prevE), dtSecQ)`, `rawD = mulq(tdQ, de)`,
+       `alphaD = divq(dtSecQ, addq(divq(tdQ, 10 * ONE), dtSecQ))`, `D = addq(D, mulq(alphaD, subq(rawD, D)))`.
+     - Integral term (forward rectangle rule): if `tiQ > 0`, `dI = divq(mulq(e, dtSecQ), tiQ)` else `dI = 0`;
+       `nextI = addq(I, dI)`.
+     - Trial output: `uRaw = mulq(kpQ, addq(addq(e, nextI), D))`.
+     - If `limits` (`[loQ, hiQ]`) is set: `uOut = clampq(uRaw, loQ, hiQ)`. When `antiWindup !== false` and `uRaw !== uOut`
+       and `((uRaw > hiQ && e > 0) || (uRaw < loQ && e < 0))`, keep previous `I` and recompute
+       `uOut = clampq(mulq(kpQ, addq(addq(e, I), D)), loQ, hiQ)`; otherwise accept `I = nextI`.
+     - Store `prevE = e`, output `uOut`.
+3. Record sample `{tMs, sp, y, u}` (`u` is the plant input, `0` if unconnected; `sp` is the first source block's value, `0`
+   if no source block exists).
+4. If `k < N`, advance the plant by one explicit Euler step using `u`:
+   - `integrator`: `x1 = addq(x1, mulq(mulq(gainQ, u), dtSecQ))`; output `x1`.
+   - `first_order`: `x1 = addq(x1, mulq(subq(mulq(gainQ, u), x1), ratioQ(dtMs, tauMs)))`; output `x1`.
+   - `first_order_dead`: delay line of `d = deadMs / dtMs` steps; when `d > 0`, `uDel = buf[head]; buf[head] = u;
+     head = (head + 1) % d`, else `uDel = u`; then `first_order` update with `uDel`.
+   - `second_order`: `dx1 = mulq(subq(mulq(gainQ, u), x1), ratioQ(dtMs, tau1Ms))`,
+     `dx2 = mulq(subq(x1, x2), ratioQ(dtMs, tau2Ms))`, `x1 = addq(x1, dx1)`, `x2 = addq(x2, dx2)`; output `x2`.
 
-The plant is the only block with memory in the loop, so a loop is allowed only when it passes through the plant. A loop
-made of blocks only is an algebraic loop and the model is rejected ("algebraic loop").
+## Step-response metrics (phase B)
 
-## Blocks
+Reference window starts at `t0`: `step.atMs` of the first `step` block (if any), else `0`. `y0` is `y` at `t0`, `finalY` is
+`y` at `k = N`, `spFinal` is `sp` at `k = N`.
 
-| Block | Meaning |
-|---|---|
-| `step`, `ramp`, `const` | Sources: a jump at `atMs`, a straight rise from `atMs` for `durMs`, a constant. |
-| `sum` | Adds its inputs with the signs of `signs` ("+-" is input 1 minus input 2); inputs are `sum.1`, `sum.2`, ... |
-| `gain` | Multiplies by `k`. |
-| `saturation` | Limits to [`lo`, `hi`]. |
-| `pid` | ISA form: `kp * (e + (1/ti) * integral(e) + td * de/dt)`. `ti = 0` switches the integral off, `td = 0` the derivative. Optional `limits` and `antiWindup`. |
-| `relay` | Two-position controller with hysteresis: switches to `high` when the input reaches `on` and to `low` when it falls to `off`. |
-| `sensor` | Measuring transducer; `kind` selects its characteristic (only `linear` for now). |
+- `finalY` (Q16): output value at the end of the run.
+- `peakY` (Q16) and `peakTimeMs` (int ms): extreme `y` in the direction of `finalY - y0` (or `spFinal - y0` when `finalY === y0`)
+  for `tMs >= t0`.
+- `steadyStateError` (Q16): `abs(subq(spFinal, finalY))`.
+- `overshootPct` (Q16 percent): when `delta = finalY - y0` is non-zero, `excess = delta > 0 ? max(0, peakY - finalY) :
+  max(0, finalY - peakY)`, `divq(mulq(excess, 100 * ONE), abs(delta))`; `0` when `delta === 0`.
+- `riseTimeMs` (int ms or `null`): time from first crossing 10% of `delta` (`y0 + 0.1 * delta`) to first crossing 90% of
+  `delta` (`y0 + 0.9 * delta`) for `tMs >= t0`. `null` if either threshold is never crossed or `delta === 0`.
+- `settling2Ms` / `settling5Ms` (int ms or `null`): `tLast - t0 + dtMs` where `tLast` is the last sample (`tMs >= t0`)
+  strictly outside the 2% (`|y - finalY| > 0.02 * |delta|`) or 5% band, or `0` if always inside; `null` if the final sample
+  is outside (impossible by definition of `finalY`) or if `tLast === durationMs` or `delta === 0`.
+- `iae` (Q16): integral of absolute error accumulated over `tMs >= t0`: `addq(iae, mulq(abs(subq(sp, y)), dtSecQ))`.
+- `maxAbsY` (Q16), `maxAbsU` (Q16): peak absolute values of `y` and `u` across the run.
+- `tailBand` (Q16): `max(y) - min(y)` over the last 20% of samples (`k >= trunc(N * 4 / 5)`).
 
-Open decisions for phase B: derivative filtering, the discrete form of the integral (rectangle rule), anti-windup by
-clamping, the first step of the derivative term, the definition of overshoot, rise time (10 to 90 %), settling time (2 % and
-5 % bands) and steady-state error, and the initial state of the plant.
+## Grading checks in `qtype_controllab`
+
+Each check has `type`, optional `weight` (positive number, default `1`), and optional `label`. Total score fraction is
+`sum(passed_i * weight_i) / sum(weight_i)`.
+
+- `topology` (phase A): `closedLoop`, `negativeFeedback`, `connectedToPlant`, `requiredTypes`, `requiredLinks`, `lockedIntact`.
+- `classify` (phase A): `expected` subset of `{loop, domain, signal}`.
+- `step_response` (phase B): checks simulation metrics against thresholds: `maxOvershootPct`, `maxRiseTimeMs`,
+  `maxSettling2Ms`, `maxSettling5Ms`, `maxSteadyStateError`, `maxIae`, `minFinalY`, `maxFinalY`, `maxControl`.
+- `stable` (phase B): checks `maxAbsY <= maxAbs` (default `"10000"`) and `tailBand <= maxTailBand` (default `"2"`), and that
+  `y` never hits Q16 saturation (`SAT`).
+- `tune` (phase B): combines `lockedIntact` (against `startprogram.constraints.locked`) with `step_response` thresholds.

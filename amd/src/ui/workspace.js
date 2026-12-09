@@ -24,6 +24,7 @@
 
 import Templates from 'core/templates';
 import {analyzeTopology, describe, validate} from '../engine/model';
+import {simulate} from '../engine/sim';
 import {draw, layout} from './diagram';
 import {History} from './history';
 import {renderInspector} from './inspector';
@@ -32,7 +33,9 @@ import {
     removeBlock, removeLink, setClassification, setLinkLabel, updateBlockParam,
 } from './modelops';
 import {findPreset, PRESETS} from './presets';
+import {drawScope} from './scope';
 import {t} from './strings';
+import {renderTuner} from './tuner';
 
 const PALETTE_TYPES = ['step', 'ramp', 'const', 'sum', 'gain', 'saturation', 'sensor', 'pid', 'relay'];
 const MOVE_STEP = 20;
@@ -84,6 +87,7 @@ export class Workspace {
         this.selectedEdge = null;
         this.wireStart = null;
         this.drag = null;
+        this.showControl = true;
         this.history = new History();
         this.changeCallback = null;
         this.ready = this.render();
@@ -100,6 +104,7 @@ export class Workspace {
         const mode = this.resolveMode(initial);
         const html = await Templates.renderForPromise('filter_controllab/workspace', {
             showPresets: this.options.showPresets !== false,
+            showAnalyzer: this.options.showAnalyzer !== false,
             editable: mode === 'sandbox',
             canClassify: mode === 'sandbox' || mode === 'classify',
             uniq: this.uniq,
@@ -138,6 +143,10 @@ export class Workspace {
         this.root.querySelector('[data-action="undo"]')?.addEventListener('click', () => this.undo());
         this.root.querySelector('[data-action="redo"]')?.addEventListener('click', () => this.redo());
         this.root.querySelector('[data-action="autolayout"]')?.addEventListener('click', () => this.autoLayout());
+        this.root.querySelector('[data-action="show-control"]')?.addEventListener('change', (ev) => {
+            this.showControl = Boolean(ev.target.checked);
+            this.refreshScope();
+        });
 
         this.root.querySelectorAll('[data-add-block]').forEach((btn) => {
             btn.addEventListener('click', () => this.handleAddBlock(btn.dataset.addBlock));
@@ -226,6 +235,9 @@ export class Workspace {
         this.root.querySelector('[data-region="description"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="topology"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="inspector"]')?.classList.add('d-none');
+        this.root.querySelector('[data-region="tuner"]')?.classList.add('d-none');
+        this.root.querySelector('[data-region="scope-chart"]')?.replaceChildren();
+        this.root.querySelector('[data-region="scope-metrics"]')?.replaceChildren();
     }
 
     /**
@@ -261,6 +273,60 @@ export class Workspace {
             onSetLinkLabel: (idx, val) => this.handleSetLinkLabel(idx, val),
             onRemoveLink: (idx) => this.handleRemoveLink(idx),
         });
+        renderTuner(this.root.querySelector('[data-region="tuner"]'), this.program, editable, {
+            onLive: (id, patch) => this.handleTune(id, patch, false),
+            onCommit: (id, patch) => this.handleTune(id, patch, true),
+        });
+        this.refreshScope();
+    }
+
+    /**
+     * Run the simulation and redraw the SVG oscilloscope and metrics strip.
+     */
+    refreshScope() {
+        if (!this.program || this.options.showAnalyzer === false) {
+            return;
+        }
+        const chartEl = this.root.querySelector('[data-region="scope-chart"]');
+        const metricsEl = this.root.querySelector('[data-region="scope-metrics"]');
+        if (!chartEl) {
+            return;
+        }
+        const result = simulate(this.program);
+        drawScope(chartEl, metricsEl, result, {
+            ariaLabel: t('scope_aria'),
+            overshoot: t('metric_overshoot'),
+            riseTime: t('metric_risetime'),
+            settling2: t('metric_settling2'),
+            steadyError: t('metric_sse'),
+            iae: t('metric_iae'),
+        }, this.showControl);
+    }
+
+    /**
+     * Apply a live or committed parameter patch from the PID tuner.
+     *
+     * @param {string} id PID block id
+     * @param {object} patch key -> string value
+     * @param {boolean} commitState true to push onto undo stack and refresh full UI
+     */
+    handleTune(id, patch, commitState) {
+        let cur = this.program;
+        for (const [key, val] of Object.entries(patch)) {
+            const res = updateBlockParam(cur, id, key, val);
+            if (!res.ok) {
+                return;
+            }
+            cur = res.model;
+        }
+        if (commitState) {
+            this.commit(cur);
+            return;
+        }
+        this.program = cur;
+        this.refreshScope();
+        this.refreshMetaAndTable(this.effectiveMode === 'sandbox');
+        this.notifyChange();
     }
 
     /**

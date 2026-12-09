@@ -55,6 +55,7 @@ export async function init() {
             program,
             preset: node.dataset.preset,
             showPresets: node.dataset.presets !== '0' && !node.dataset.program,
+            showAnalyzer: node.dataset.analyzer !== '0',
             mode: node.dataset.mode || 'sandbox',
         });
     });

@@ -26,6 +26,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseQ, formatQ, mulq, divq, SAT} from '../../amd/src/engine/fixed.js';
 import {validate} from '../../amd/src/engine/model.js';
+import {simulate} from '../../amd/src/engine/sim.js';
 import {PRESETS} from '../../amd/src/ui/presets.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -214,6 +215,93 @@ export function modelCases() {
     return cases.map((model) => ({model, error: validate(model)}));
 }
 
+/**
+ * Build the simulation golden cases: representative models across all plant and block types, recording sampled checkpoints
+ * and exact Q16 metrics.
+ *
+ * @returns {object[]}
+ */
+export function simCases() {
+    const models = [
+        // 1st-order open loop.
+        {
+            name: 'first_order_open',
+            model: {
+                schema: 'controllab-v1',
+                meta: {dtMs: 20, durationMs: 4000},
+                plant: {type: 'first_order', gain: '2', tauMs: 1000},
+                blocks: [{id: 'sp', type: 'step', from: '0', to: '1', atMs: 200}],
+                links: [['sp', 'plant']],
+            },
+        },
+        // 1st-order + dead time with PID and anti-windup limits.
+        {
+            name: 'first_order_dead_pid',
+            model: {
+                schema: 'controllab-v1',
+                meta: {dtMs: 20, durationMs: 8000},
+                plant: {type: 'first_order_dead', gain: '1', tauMs: 1500, deadMs: 400},
+                blocks: [
+                    {id: 'sp', type: 'step', from: '0', to: '50', atMs: 200},
+                    {id: 'sum', type: 'sum', signs: '+-'},
+                    {id: 'reg', type: 'pid', kp: '1.5', ti: '2', td: '0.2', limits: ['0', '100'], antiWindup: true},
+                    {id: 'pv', type: 'sensor', kind: 'linear'},
+                ],
+                links: [['sp', 'sum.1'], ['pv', 'sum.2'], ['sum', 'reg'], ['reg', 'plant'], ['plant', 'pv']],
+            },
+        },
+        // 2nd-order plant with P controller.
+        {
+            name: 'second_order_p',
+            model: {
+                schema: 'controllab-v1',
+                meta: {dtMs: 20, durationMs: 6000},
+                plant: {type: 'second_order', gain: '1.5', tau1Ms: 800, tau2Ms: 600},
+                blocks: [
+                    {id: 'sp', type: 'step', from: '0', to: '10', atMs: 100},
+                    {id: 'sum', type: 'sum', signs: '+-'},
+                    {id: 'g', type: 'gain', k: '2'},
+                    {id: 'lim', type: 'saturation', lo: '-20', hi: '20'},
+                ],
+                links: [['sp', 'sum.1'], ['plant', 'sum.2'], ['sum', 'g'], ['g', 'lim'], ['lim', 'plant']],
+            },
+        },
+        // Integrator plant with ramp input.
+        {
+            name: 'integrator_ramp',
+            model: {
+                schema: 'controllab-v1',
+                meta: {dtMs: 20, durationMs: 3000},
+                plant: {type: 'integrator', gain: '0.5'},
+                blocks: [{id: 'r', type: 'ramp', from: '0', to: '4', atMs: 200, durMs: 1000}],
+                links: [['r', 'plant']],
+            },
+        },
+        // Relay controller with hysteresis.
+        {
+            name: 'relay_hysteresis',
+            model: {
+                schema: 'controllab-v1',
+                meta: {dtMs: 50, durationMs: 10000},
+                plant: {type: 'first_order', gain: '1', tauMs: 2000},
+                blocks: [
+                    {id: 'sp', type: 'const', value: '50'},
+                    {id: 'sum', type: 'sum', signs: '+-'},
+                    {id: 'rel', type: 'relay', low: '0', high: '100', on: '2', off: '-2'},
+                ],
+                links: [['sp', 'sum.1'], ['plant', 'sum.2'], ['sum', 'rel'], ['rel', 'plant']],
+            },
+        },
+    ];
+    return models.map(({name, model}) => {
+        const res = simulate(model);
+        const n = res.samples.length;
+        const picks = [0, 1, Math.trunc(n / 4), Math.trunc(n / 2), Math.trunc(3 * n / 4), n - 1]
+            .map((idx) => ({idx, sample: res.samples[idx]}));
+        return {name, model, picks, metrics: res.metrics};
+    });
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const targets = [here, path.resolve(here, '../../../moodle-qtype_controllab/tests/fixtures')];
     for (const dir of targets) {
@@ -221,6 +309,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             fs.mkdirSync(dir, {recursive: true});
             fs.writeFileSync(path.join(dir, 'fixed-cases.json'), JSON.stringify(fixedCases()) + '\n');
             fs.writeFileSync(path.join(dir, 'model-cases.json'), JSON.stringify(modelCases()) + '\n');
+            fs.writeFileSync(path.join(dir, 'sim-cases.json'), JSON.stringify(simCases()) + '\n');
         }
     }
 }

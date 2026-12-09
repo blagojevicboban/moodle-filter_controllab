@@ -142,6 +142,20 @@ export function divq(a, b) {
 }
 
 /**
+ * Exact ratio num / den as Q16, truncated toward zero, saturated.
+ *
+ * @param {number} num integer numerator
+ * @param {number} den non-zero integer denominator
+ * @returns {number}
+ */
+export function ratioQ(num, den) {
+    if (den === 0) {
+        throw new RangeError('division by zero');
+    }
+    return satBig((BigInt(num) * BIG_ONE) / BigInt(den));
+}
+
+/**
  * Limit a value to [lo, hi].
  *
  * @param {number} value Q16

@@ -23,6 +23,7 @@
     Example context (json):
     {
         "showPresets": true,
+        "showAnalyzer": true,
         "editable": true,
         "canClassify": true,
         "uniq": "u1",
@@ -81,6 +82,24 @@
     <div class="controllab-status" data-region="status" role="status" aria-live="polite"></div>
     <div class="controllab-diagram-wrap" data-region="diagram"></div>
     <div class="controllab-inspector d-none" data-region="inspector"></div>
+    <div class="controllab-tuner d-none" data-region="tuner"></div>
+
+    <div class="controllab-scope{{^showAnalyzer}} d-none{{/showAnalyzer}}" data-region="scope-panel">
+        <div class="controllab-scope-head">
+            <strong class="controllab-scope-title">{{#str}} scope_title, filter_controllab {{/str}}</strong>
+            <span class="controllab-legend">
+                <span class="controllab-legend-item is-sp">{{#str}} trace_sp, filter_controllab {{/str}}</span>
+                <span class="controllab-legend-item is-y">{{#str}} trace_y, filter_controllab {{/str}}</span>
+                <span class="controllab-legend-item is-u">{{#str}} trace_u, filter_controllab {{/str}}</span>
+            </span>
+            <label class="controllab-scope-toggle" for="controllab-show-u-{{uniq}}">
+                <input type="checkbox" id="controllab-show-u-{{uniq}}" data-action="show-control" checked>
+                <span>{{#str}} scope_show_u, filter_controllab {{/str}}</span>
+            </label>
+        </div>
+        <div class="controllab-scope-chart" data-region="scope-chart"></div>
+        <div class="controllab-scope-metrics" data-region="scope-metrics"></div>
+    </div>
 
     <div class="controllab-classify{{^canClassify}} d-none{{/canClassify}}" data-region="classification">
         <span class="controllab-classify-title">{{#str}} classification, filter_controllab {{/str}}</span>

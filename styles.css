@@ -233,3 +233,176 @@
 .controllab-blocks td:last-child {
     overflow-wrap: anywhere;
 }
+
+.controllab-tuner {
+    padding: 0.55rem 0.7rem;
+    margin-bottom: 0.5rem;
+    background: #fff9db;
+    border: 1px solid #ffe066;
+    border-radius: 0.35rem;
+}
+
+.controllab-tuner-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.45rem;
+}
+
+.controllab-tuner-sliders {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.5rem 1rem;
+}
+
+.controllab-tuner-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0;
+    font-size: 0.85rem;
+}
+
+.controllab-tuner-name {
+    min-width: 3.2rem;
+    font-weight: 600;
+}
+
+.controllab-tuner-slider {
+    flex: 1;
+}
+
+.controllab-tuner-val {
+    min-width: 2.8rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.controllab-scope {
+    border: 1px solid #dee2e6;
+    border-radius: 0.35rem;
+    padding: 0.5rem 0.65rem;
+    margin-bottom: 0.5rem;
+    background: #fff;
+}
+
+.controllab-scope-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.85rem;
+}
+
+.controllab-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.controllab-legend-item::before {
+    content: "";
+    display: inline-block;
+    width: 14px;
+    height: 3px;
+    margin-right: 0.3rem;
+    vertical-align: middle;
+}
+
+.controllab-legend-item.is-sp::before {
+    background: #6c757d;
+}
+
+.controllab-legend-item.is-y::before {
+    background: #0d6efd;
+}
+
+.controllab-legend-item.is-u::before {
+    background: #198754;
+}
+
+.controllab-scope-toggle {
+    margin-left: auto;
+    margin-bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.controllab-scope-svg {
+    width: 100%;
+    max-width: 680px;
+    height: auto;
+    display: block;
+}
+
+.controllab-scope-bg {
+    fill: #f8f9fa;
+    stroke: #ced4da;
+    stroke-width: 1;
+}
+
+.controllab-scope-grid {
+    stroke: #e9ecef;
+    stroke-width: 1;
+}
+
+.controllab-scope-axis {
+    fill: #495057;
+    font-size: 11px;
+}
+
+.controllab-scope-band {
+    fill: #d0ebff;
+    fill-opacity: 0.45;
+}
+
+.controllab-scope-marker {
+    stroke: #0d6efd;
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+
+.controllab-trace-sp {
+    fill: none;
+    stroke: #6c757d;
+    stroke-width: 1.5;
+    stroke-dasharray: 5 3;
+}
+
+.controllab-trace-y {
+    fill: none;
+    stroke: #0d6efd;
+    stroke-width: 2;
+}
+
+.controllab-trace-u {
+    fill: none;
+    stroke: #198754;
+    stroke-width: 1.25;
+    stroke-opacity: 0.75;
+}
+
+.controllab-scope-peak {
+    fill: #dc3545;
+    stroke: #fff;
+    stroke-width: 1.5;
+}
+
+.controllab-scope-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.9rem;
+    margin-top: 0.4rem;
+    font-size: 0.82rem;
+}
+
+.controllab-metric {
+    background: #f1f3f5;
+    border-radius: 0.25rem;
+    padding: 0.15rem 0.45rem;
+    font-variant-numeric: tabular-nums;
+}
