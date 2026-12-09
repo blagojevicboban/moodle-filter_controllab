@@ -11,10 +11,11 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The ControlLab workspace. Phase 0: a read-only view (exercise menu, the block diagram, the table of blocks). The
- * simulation, the oscilloscope and the diagram editor come in the next phases.
+ * The ControlLab workspace: exercise menu, block diagram editor (palette, ports, routed wires, undo/redo, keyboard
+ * and touch support), technical documentation, system classification panel and block table.
  *
  * @module     filter_controllab/ui/workspace
  * @copyright  2026 Boban Blagojević
@@ -22,11 +23,19 @@
  */
 
 import Templates from 'core/templates';
-import {validate, describe} from '../engine/model';
-import {layout, draw} from './diagram';
-import {PRESETS, findPreset} from './presets';
+import {analyzeTopology, describe, validate} from '../engine/model';
+import {draw, layout} from './diagram';
+import {History} from './history';
+import {renderInspector} from './inspector';
+import {
+    addBlock, clearLayout, cloneModel, connectPorts, moveBlock,
+    removeBlock, removeLink, setClassification, setLinkLabel, updateBlockParam,
+} from './modelops';
+import {findPreset, PRESETS} from './presets';
 import {t} from './strings';
 
+const PALETTE_TYPES = ['step', 'ramp', 'const', 'sum', 'gain', 'saturation', 'sensor', 'pid', 'relay'];
+const MOVE_STEP = 20;
 let counter = 0;
 
 /**
@@ -48,15 +57,34 @@ function presetGroups(selected) {
     return groups;
 }
 
+/**
+ * True when an event comes from a form control that should keep its own keys.
+ *
+ * @param {EventTarget} target event target
+ * @returns {boolean}
+ */
+function isFormControl(target) {
+    const tag = target && target.tagName ? target.tagName.toUpperCase() : '';
+    return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+}
+
 export class Workspace {
     /**
      * @param {Element} root container to fill
-     * @param {object} [options] {program, preset, showPresets}
+     * @param {object} [options] {program, preset, showPresets, mode}
      */
     constructor(root, options = {}) {
         this.root = root;
         this.options = options;
+        this.uniq = 'u' + (++counter);
         this.program = null;
+        this.lastLayout = null;
+        this.effectiveMode = 'sandbox';
+        this.selectedNode = null;
+        this.selectedEdge = null;
+        this.wireStart = null;
+        this.drag = null;
+        this.history = new History();
         this.changeCallback = null;
         this.ready = this.render();
     }
@@ -68,42 +96,203 @@ export class Workspace {
      */
     async render() {
         const preset = this.options.preset && findPreset(this.options.preset) ? this.options.preset : PRESETS[0].id;
+        const initial = this.options.program || findPreset(preset).program;
+        const mode = this.resolveMode(initial);
         const html = await Templates.renderForPromise('filter_controllab/workspace', {
             showPresets: this.options.showPresets !== false,
-            uniq: 'u' + (++counter),
+            editable: mode === 'sandbox',
+            canClassify: mode === 'sandbox' || mode === 'classify',
+            uniq: this.uniq,
             presetGroups: presetGroups(preset),
+            palette: PALETTE_TYPES.map((type) => ({type, label: t('block_' + type)})),
         });
         Templates.replaceNodeContents(this.root, html.html, html.js);
+        this.bindEvents();
+        this.load(initial);
+    }
+
+    /**
+     * Effective editor mode for a model.
+     *
+     * @param {(object|null)} model controllab-v1 model
+     * @returns {string} 'sandbox', 'readonly' or 'classify'
+     */
+    resolveMode(model) {
+        if (this.options.mode === 'readonly' || this.options.mode === 'classify') {
+            return this.options.mode;
+        }
+        if (model && model.constraints && model.constraints.mode) {
+            return model.constraints.mode;
+        }
+        return 'sandbox';
+    }
+
+    /**
+     * Attach DOM event listeners to the workspace frame.
+     */
+    bindEvents() {
         const menu = this.root.querySelector('[data-action="preset"]');
         if (menu) {
             menu.addEventListener('change', () => this.load(findPreset(menu.value).program));
         }
-        this.load(this.options.program || findPreset(preset).program);
+        this.root.querySelector('[data-action="undo"]')?.addEventListener('click', () => this.undo());
+        this.root.querySelector('[data-action="redo"]')?.addEventListener('click', () => this.redo());
+        this.root.querySelector('[data-action="autolayout"]')?.addEventListener('click', () => this.autoLayout());
+
+        this.root.querySelectorAll('[data-add-block]').forEach((btn) => {
+            btn.addEventListener('click', () => this.handleAddBlock(btn.dataset.addBlock));
+        });
+        this.root.querySelectorAll('[data-classify]').forEach((sel) => {
+            sel.addEventListener('change', () => this.handleClassify(sel.dataset.classify, sel.value));
+        });
+
+        const diagram = this.root.querySelector('[data-region="diagram"]');
+        diagram.addEventListener('click', (ev) => this.handleDiagramClick(ev));
+        diagram.addEventListener('keydown', (ev) => this.handleDiagramKeydown(ev));
+        diagram.addEventListener('pointerdown', (ev) => this.handlePointerDown(ev));
+        diagram.addEventListener('pointermove', (ev) => this.handlePointerMove(ev));
+        diagram.addEventListener('pointerup', () => this.handlePointerUp());
+        diagram.addEventListener('pointercancel', () => this.handlePointerUp());
+
+        this.root.addEventListener('keydown', (ev) => this.handleGlobalKeydown(ev));
     }
 
     /**
-     * Show a model.
+     * Load a model as the new baseline (resets undo history).
      *
      * @param {object} program controllab-v1 model
      */
     load(program) {
         const problem = validate(program);
-        const diagram = this.root.querySelector('[data-region="diagram"]');
-        const rows = this.root.querySelector('[data-region="blocks"]');
-        diagram.replaceChildren();
-        rows.replaceChildren();
+        this.selectedNode = null;
+        this.selectedEdge = null;
+        this.wireStart = null;
+        this.setStatus('');
         if (problem !== null) {
             this.program = null;
-            const message = document.createElement('p');
-            message.className = 'alert alert-danger';
-            message.textContent = t('invalid', problem);
-            diagram.appendChild(message);
+            this.lastLayout = null;
+            this.renderInvalid(problem);
             return;
         }
-        this.program = program;
-        draw(diagram, layout(program), (kind) => t('block_' + kind), t('diagramlabel'));
-        describe(program).forEach((row) => {
+        this.program = cloneModel(program);
+        this.effectiveMode = this.resolveMode(this.program);
+        this.history.reset(this.program);
+        this.syncModePanels();
+        this.refresh();
+        this.notifyChange();
+    }
+
+    /**
+     * Commit an edited model onto the history stack and refresh the UI.
+     *
+     * @param {object} next validated model
+     * @param {string} [statusText=''] optional status line
+     */
+    commit(next, statusText = '') {
+        this.program = next;
+        this.history.push(next);
+        this.setStatus(statusText);
+        this.refresh();
+        this.notifyChange();
+    }
+
+    /**
+     * Show/hide edit toolbar, palette and classification controls for the current mode.
+     */
+    syncModePanels() {
+        const editable = this.effectiveMode === 'sandbox';
+        const canClassify = editable || this.effectiveMode === 'classify';
+        this.root.querySelector('[data-region="edit-actions"]')?.classList.toggle('d-none', !editable);
+        this.root.querySelector('[data-region="palette"]')?.classList.toggle('d-none', !editable);
+        this.root.querySelector('[data-region="classification"]')?.classList.toggle('d-none', !canClassify);
+        this.root.querySelectorAll('[data-classify]').forEach((sel) => {
+            sel.disabled = !canClassify;
+        });
+    }
+
+    /**
+     * Show an invalid-model alert.
+     *
+     * @param {string} problem validation error text
+     */
+    renderInvalid(problem) {
+        const diagram = this.root.querySelector('[data-region="diagram"]');
+        const rows = this.root.querySelector('[data-region="blocks"]');
+        const message = document.createElement('p');
+        message.className = 'alert alert-danger';
+        message.textContent = t('invalid', problem);
+        diagram.replaceChildren(message);
+        rows.replaceChildren();
+        this.root.querySelector('[data-region="description"]')?.classList.add('d-none');
+        this.root.querySelector('[data-region="topology"]')?.classList.add('d-none');
+        this.root.querySelector('[data-region="inspector"]')?.classList.add('d-none');
+    }
+
+    /**
+     * Redraw diagram, description, topology badge, inspector, classification and block table.
+     */
+    refresh() {
+        if (!this.program) {
+            return;
+        }
+        const editable = this.effectiveMode === 'sandbox';
+        const diagram = this.root.querySelector('[data-region="diagram"]');
+        this.lastLayout = layout(this.program);
+        draw(diagram, this.lastLayout, (kind) => t('block_' + kind), t('diagramlabel'), {
+            interactive: editable,
+            selectedNode: this.selectedNode,
+            selectedEdge: this.selectedEdge,
+            wireStart: this.wireStart,
+            lockedIds: this.program.constraints ? this.program.constraints.locked : [],
+            arrowId: 'controllab-arrow-' + this.uniq,
+            portLabel: (dir, id, idx) => t(dir === 'out' ? 'port_out' : 'port_in', idx ? id + '.' + idx : id),
+        });
+        this.refreshMetaAndTable(editable);
+        this.refreshButtons();
+        this.refreshClassification();
+        renderInspector(this.root.querySelector('[data-region="inspector"]'), {
+            model: this.program,
+            editable,
+            selectedNode: this.selectedNode,
+            selectedEdge: this.selectedEdge,
+        }, {
+            onUpdateParam: (id, key, val) => this.handleUpdateParam(id, key, val),
+            onRemoveBlock: (id) => this.handleRemoveBlock(id),
+            onSetLinkLabel: (idx, val) => this.handleSetLinkLabel(idx, val),
+            onRemoveLink: (idx) => this.handleRemoveLink(idx),
+        });
+    }
+
+    /**
+     * Refresh description, topology badge and the block table.
+     *
+     * @param {boolean} editable whether editing is enabled
+     */
+    refreshMetaAndTable(editable) {
+        const desc = this.root.querySelector('[data-region="description"]');
+        const text = this.program.meta && this.program.meta.description ? this.program.meta.description : '';
+        if (desc) {
+            desc.textContent = text;
+            desc.classList.toggle('d-none', text === '');
+        }
+        const badge = this.root.querySelector('[data-region="topology"]');
+        const hideAnalysis = Boolean(this.program.constraints && this.program.constraints.hideAnalysis);
+        if (badge) {
+            if (hideAnalysis) {
+                badge.classList.add('d-none');
+            } else {
+                const topo = analyzeTopology(this.program);
+                badge.textContent = t(topo.closedLoop ? 'topology_closed' : 'topology_open');
+                badge.classList.remove('d-none');
+            }
+        }
+        const rows = this.root.querySelector('[data-region="blocks"]');
+        rows.replaceChildren();
+        describe(this.program).forEach((row) => {
             const tr = document.createElement('tr');
+            if (editable && row.id === this.selectedNode) {
+                tr.className = 'table-active';
+            }
             [row.id, t('block_' + row.type), row.params].forEach((value) => {
                 const cell = document.createElement('td');
                 cell.textContent = value;
@@ -111,9 +300,454 @@ export class Workspace {
             });
             rows.appendChild(tr);
         });
+    }
+
+    /**
+     * Refresh undo/redo disabled states.
+     */
+    refreshButtons() {
+        const undoBtn = this.root.querySelector('[data-action="undo"]');
+        const redoBtn = this.root.querySelector('[data-action="redo"]');
+        if (undoBtn) {
+            undoBtn.disabled = !this.history.canUndo();
+        }
+        if (redoBtn) {
+            redoBtn.disabled = !this.history.canRedo();
+        }
+    }
+
+    /**
+     * Sync classification dropdowns with model.classification.
+     */
+    refreshClassification() {
+        const cls = this.program.classification || {};
+        this.root.querySelectorAll('[data-classify]').forEach((sel) => {
+            sel.value = cls[sel.dataset.classify] || '';
+        });
+    }
+
+    /**
+     * Set the status/hint message above the diagram.
+     *
+     * @param {string} text status text
+     * @param {boolean} [isError=false] error styling
+     */
+    setStatus(text, isError = false) {
+        const el = this.root.querySelector('[data-region="status"]');
+        if (!el) {
+            return;
+        }
+        el.textContent = text;
+        el.classList.toggle('is-error', isError);
+    }
+
+    /**
+     * Notify external listeners (e.g. qtype_controllab/attempt.js).
+     */
+    notifyChange() {
         if (this.changeCallback) {
             this.changeCallback();
         }
+    }
+
+    /**
+     * Add a block from the palette.
+     *
+     * @param {string} type block type
+     */
+    handleAddBlock(type) {
+        if (this.effectiveMode !== 'sandbox' || !this.program) {
+            return;
+        }
+        const res = addBlock(this.program, type);
+        if (!res.ok) {
+            this.setStatus(t('invalid', res.error), true);
+            return;
+        }
+        this.selectedNode = res.id;
+        this.selectedEdge = null;
+        this.wireStart = null;
+        this.commit(res.model, t('block_added', res.id));
+    }
+
+    /**
+     * Handle classification dropdown changes.
+     *
+     * @param {string} field loop | domain | signal
+     * @param {string} value selected value
+     */
+    handleClassify(field, value) {
+        if (!this.program || this.effectiveMode === 'readonly') {
+            return;
+        }
+        const res = setClassification(this.program, field, value);
+        if (res.ok) {
+            this.commit(res.model);
+        }
+    }
+
+    /**
+     * Handle click inside the SVG diagram.
+     *
+     * @param {MouseEvent} ev click event
+     */
+    handleDiagramClick(ev) {
+        if (this.effectiveMode !== 'sandbox' || !this.program) {
+            return;
+        }
+        const port = ev.target.closest('[data-port-dir]');
+        if (port) {
+            this.handlePortActivate(port.dataset.portDir, port.dataset.nodeId, Number(port.dataset.portIndex));
+            return;
+        }
+        const edgeEl = ev.target.closest('[data-edge-index]');
+        if (edgeEl) {
+            this.wireStart = null;
+            this.selectedNode = null;
+            this.selectedEdge = Number(edgeEl.dataset.edgeIndex);
+            this.setStatus('');
+            this.refresh();
+            return;
+        }
+        const nodeEl = ev.target.closest('[data-node-id]');
+        if (nodeEl) {
+            this.wireStart = null;
+            this.selectedEdge = null;
+            this.selectedNode = nodeEl.dataset.nodeId;
+            this.setStatus('');
+            this.refresh();
+            return;
+        }
+        this.wireStart = null;
+        this.selectedNode = null;
+        this.selectedEdge = null;
+        this.setStatus('');
+        this.refresh();
+    }
+
+    /**
+     * Two-click / two-tap / keyboard wiring between ports.
+     *
+     * @param {string} dir 'out' or 'in'
+     * @param {string} nodeId block id or 'plant'
+     * @param {number} portIndex 1-based input port or 0 for output
+     */
+    handlePortActivate(dir, nodeId, portIndex) {
+        if (!this.wireStart) {
+            this.wireStart = {dir, nodeId, port: portIndex};
+            this.selectedNode = null;
+            this.selectedEdge = null;
+            this.setStatus(t(dir === 'out' ? 'wire_pick_in' : 'wire_pick_out'));
+            this.refresh();
+            return;
+        }
+        const same = this.wireStart.dir === dir && this.wireStart.nodeId === nodeId && this.wireStart.port === portIndex;
+        if (same) {
+            this.wireStart = null;
+            this.setStatus('');
+            this.refresh();
+            return;
+        }
+        if (this.wireStart.dir === dir) {
+            this.wireStart = {dir, nodeId, port: portIndex};
+            this.setStatus(t(dir === 'out' ? 'wire_pick_in' : 'wire_pick_out'));
+            this.refresh();
+            return;
+        }
+        const fromId = dir === 'out' ? nodeId : this.wireStart.nodeId;
+        const toId = dir === 'in' ? nodeId : this.wireStart.nodeId;
+        const toPort = dir === 'in' ? portIndex : this.wireStart.port;
+        this.wireStart = null;
+        const res = connectPorts(this.program, fromId, toId, toPort);
+        if (!res.ok) {
+            this.setStatus(t('wire_error', res.error), true);
+            this.refresh();
+            return;
+        }
+        this.selectedEdge = res.model.links.length - 1;
+        this.commit(res.model, t('wire_connected'));
+    }
+
+    /**
+     * Keyboard activation of SVG ports and blocks.
+     *
+     * @param {KeyboardEvent} ev keydown event
+     */
+    handleDiagramKeydown(ev) {
+        if (this.effectiveMode !== 'sandbox' || !this.program) {
+            return;
+        }
+        if (ev.key === 'Enter' || ev.key === ' ') {
+            const port = ev.target.closest('[data-port-dir]');
+            if (port) {
+                ev.preventDefault();
+                this.handlePortActivate(port.dataset.portDir, port.dataset.nodeId, Number(port.dataset.portIndex));
+                return;
+            }
+            const body = ev.target.closest('[data-node-body]');
+            if (body) {
+                ev.preventDefault();
+                this.selectedNode = body.dataset.nodeBody;
+                this.selectedEdge = null;
+                this.wireStart = null;
+                this.refresh();
+            }
+        }
+    }
+
+    /**
+     * Global keyboard shortcuts (Undo/Redo, Escape, Delete, Arrow-key block nudge).
+     *
+     * @param {KeyboardEvent} ev keydown event
+     */
+    handleGlobalKeydown(ev) {
+        if (this.effectiveMode !== 'sandbox' || !this.program || isFormControl(ev.target)) {
+            return;
+        }
+        if (ev.ctrlKey || ev.metaKey) {
+            const k = ev.key.toLowerCase();
+            if (k === 'z') {
+                ev.preventDefault();
+                if (ev.shiftKey) {
+                    this.redo();
+                } else {
+                    this.undo();
+                }
+            } else if (k === 'y') {
+                ev.preventDefault();
+                this.redo();
+            }
+            return;
+        }
+        if (ev.key === 'Escape') {
+            this.wireStart = null;
+            this.selectedNode = null;
+            this.selectedEdge = null;
+            this.setStatus('');
+            this.refresh();
+            return;
+        }
+        if (ev.key === 'Delete' || ev.key === 'Backspace') {
+            this.deleteSelected(ev);
+            return;
+        }
+        this.nudgeSelected(ev);
+    }
+
+    /**
+     * Delete the currently selected wire or block.
+     *
+     * @param {KeyboardEvent} ev keydown event
+     */
+    deleteSelected(ev) {
+        if (this.selectedEdge !== null) {
+            ev.preventDefault();
+            this.handleRemoveLink(this.selectedEdge);
+        } else if (this.selectedNode !== null) {
+            ev.preventDefault();
+            this.handleRemoveBlock(this.selectedNode);
+        }
+    }
+
+    /**
+     * Nudge the selected block by one grid step using arrow keys.
+     *
+     * @param {KeyboardEvent} ev keydown event
+     */
+    nudgeSelected(ev) {
+        const arrows = {
+            ArrowLeft: [-MOVE_STEP, 0],
+            ArrowRight: [MOVE_STEP, 0],
+            ArrowUp: [0, -MOVE_STEP],
+            ArrowDown: [0, MOVE_STEP],
+        };
+        if (!this.selectedNode || !arrows[ev.key] || !this.lastLayout) {
+            return;
+        }
+        const cur = this.lastLayout.nodes.find((n) => n.id === this.selectedNode);
+        if (!cur) {
+            return;
+        }
+        ev.preventDefault();
+        const [dx, dy] = arrows[ev.key];
+        const res = moveBlock(this.program, this.selectedNode, cur.x + dx, cur.y + dy);
+        if (res.ok) {
+            this.commit(res.model);
+        }
+    }
+
+    /**
+     * Begin pointer drag on a block body (works for mouse and touch).
+     *
+     * @param {PointerEvent} ev pointerdown event
+     */
+    handlePointerDown(ev) {
+        if (this.effectiveMode !== 'sandbox' || !this.program || !this.lastLayout || ev.button !== 0) {
+            return;
+        }
+        const body = ev.target.closest('[data-node-body]');
+        if (!body) {
+            return;
+        }
+        const svg = this.root.querySelector('svg.controllab-diagram');
+        const node = this.lastLayout.nodes.find((n) => n.id === body.dataset.nodeBody);
+        if (!svg || !node) {
+            return;
+        }
+        const rect = svg.getBoundingClientRect();
+        const scaleX = rect.width > 0 ? this.lastLayout.width / rect.width : 1;
+        const scaleY = rect.height > 0 ? this.lastLayout.height / rect.height : 1;
+        this.drag = {
+            nodeId: node.id,
+            startX: ev.clientX,
+            startY: ev.clientY,
+            origX: node.x,
+            origY: node.y,
+            scaleX,
+            scaleY,
+            moved: false,
+        };
+    }
+
+    /**
+     * Dragging a block updates its grid position live.
+     *
+     * @param {PointerEvent} ev pointermove event
+     */
+    handlePointerMove(ev) {
+        if (!this.drag || !this.program) {
+            return;
+        }
+        const dx = (ev.clientX - this.drag.startX) * this.drag.scaleX;
+        const dy = (ev.clientY - this.drag.startY) * this.drag.scaleY;
+        if (!this.drag.moved && Math.abs(dx) + Math.abs(dy) < 6) {
+            return;
+        }
+        this.drag.moved = true;
+        const res = moveBlock(this.program, this.drag.nodeId, this.drag.origX + dx, this.drag.origY + dy);
+        if (res.ok) {
+            this.program = res.model;
+            this.selectedNode = this.drag.nodeId;
+            this.selectedEdge = null;
+            this.refresh();
+        }
+    }
+
+    /**
+     * Finish pointer drag and commit one undo snapshot.
+     */
+    handlePointerUp() {
+        if (this.drag && this.drag.moved && this.program) {
+            this.history.push(this.program);
+            this.refreshButtons();
+            this.notifyChange();
+        }
+        this.drag = null;
+    }
+
+    /**
+     * Update a parameter from the inspector.
+     *
+     * @param {string} id node id
+     * @param {string} key parameter key
+     * @param {*} value new value
+     */
+    handleUpdateParam(id, key, value) {
+        const res = updateBlockParam(this.program, id, key, value);
+        if (!res.ok) {
+            this.setStatus(t('invalid', res.error), true);
+            this.refresh();
+            return;
+        }
+        this.commit(res.model);
+    }
+
+    /**
+     * Delete a block.
+     *
+     * @param {string} id block id
+     */
+    handleRemoveBlock(id) {
+        const res = removeBlock(this.program, id);
+        if (!res.ok) {
+            this.setStatus(t('cannot_delete'), true);
+            return;
+        }
+        this.selectedNode = null;
+        this.commit(res.model);
+    }
+
+    /**
+     * Update a wire's signal label.
+     *
+     * @param {number} idx link index
+     * @param {string} val new label
+     */
+    handleSetLinkLabel(idx, val) {
+        const res = setLinkLabel(this.program, idx, val);
+        if (!res.ok) {
+            this.setStatus(t('invalid', res.error), true);
+            return;
+        }
+        this.commit(res.model);
+    }
+
+    /**
+     * Delete a wire.
+     *
+     * @param {number} idx link index
+     */
+    handleRemoveLink(idx) {
+        const res = removeLink(this.program, idx);
+        if (!res.ok) {
+            return;
+        }
+        this.selectedEdge = null;
+        this.commit(res.model);
+    }
+
+    /**
+     * Undo the last edit.
+     */
+    undo() {
+        const prev = this.history.undo();
+        if (!prev) {
+            return;
+        }
+        this.program = prev;
+        this.selectedNode = null;
+        this.selectedEdge = null;
+        this.wireStart = null;
+        this.setStatus('');
+        this.refresh();
+        this.notifyChange();
+    }
+
+    /**
+     * Redo the previously undone edit.
+     */
+    redo() {
+        const next = this.history.redo();
+        if (!next) {
+            return;
+        }
+        this.program = next;
+        this.selectedNode = null;
+        this.selectedEdge = null;
+        this.wireStart = null;
+        this.setStatus('');
+        this.refresh();
+        this.notifyChange();
+    }
+
+    /**
+     * Clear manual coordinates so the diagram lays out automatically.
+     */
+    autoLayout() {
+        if (this.effectiveMode !== 'sandbox' || !this.program) {
+            return;
+        }
+        this.commit(clearLayout(this.program));
     }
 
     /**

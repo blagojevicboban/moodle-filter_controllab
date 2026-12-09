@@ -18,20 +18,80 @@
     width: auto;
 }
 
+.controllab-edit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.controllab-palette {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.5rem;
+    margin-bottom: 0.5rem;
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 0.35rem;
+}
+
+.controllab-palette-title,
+.controllab-classify-title {
+    font-weight: 600;
+    font-size: 0.875rem;
+    margin-right: 0.25rem;
+}
+
+.controllab-description {
+    font-size: 0.9rem;
+    background: #f8f9fa;
+    border-left: 3px solid #0d6efd;
+    padding: 0.45rem 0.65rem;
+    margin-bottom: 0.5rem;
+}
+
+.controllab-status {
+    min-height: 1.25rem;
+    font-size: 0.85rem;
+    color: #495057;
+    margin-bottom: 0.35rem;
+}
+
+.controllab-status.is-error {
+    color: #b02a37;
+    font-weight: 600;
+}
+
 .controllab-diagram-wrap {
     overflow-x: auto;
     margin-bottom: 0.5rem;
+    touch-action: pan-x pan-y;
 }
 
 .controllab-diagram {
     max-width: 100%;
     height: auto;
+    display: block;
 }
 
 .controllab-node rect {
     fill: #f1f3f5;
     stroke: #495057;
     stroke-width: 1.5;
+}
+
+.controllab-diagram.is-interactive .controllab-node rect {
+    cursor: grab;
+}
+
+.controllab-node.is-selected rect {
+    stroke: #0d6efd;
+    stroke-width: 2.5;
+}
+
+.controllab-node.is-locked rect {
+    stroke-dasharray: 4 2;
 }
 
 .controllab-node-plant rect {
@@ -43,14 +103,53 @@
     fill: #fff3bf;
 }
 
+.controllab-node-sum rect {
+    fill: #f3f0ff;
+}
+
+.controllab-node-sensor rect {
+    fill: #e6fcf5;
+}
+
 .controllab-node text {
     fill: #212529;
     font-size: 13px;
+    pointer-events: none;
+    user-select: none;
 }
 
 .controllab-node-type {
     font-size: 11px;
     fill: #495057;
+}
+
+.controllab-port {
+    fill: #fff;
+    stroke: #495057;
+    stroke-width: 1.5;
+}
+
+.controllab-diagram.is-interactive .controllab-port {
+    cursor: crosshair;
+}
+
+.controllab-port:hover,
+.controllab-port:focus {
+    fill: #dbe4ff;
+    stroke: #0d6efd;
+    stroke-width: 2;
+}
+
+.controllab-port.is-active {
+    fill: #0d6efd;
+    stroke: #084298;
+}
+
+.controllab-port-sign {
+    font-size: 12px;
+    font-weight: 700;
+    fill: #212529;
+    pointer-events: none;
 }
 
 .controllab-wire {
@@ -63,8 +162,72 @@
     stroke-dasharray: 5 3;
 }
 
+.controllab-wire.is-selected {
+    stroke: #0d6efd;
+    stroke-width: 2.5;
+}
+
+.controllab-wire-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14;
+    cursor: pointer;
+}
+
+.controllab-wire-label {
+    font-size: 11px;
+    fill: #343a40;
+    pointer-events: none;
+}
+
 .controllab-arrowhead {
     fill: #495057;
+}
+
+.controllab-inspector {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem;
+    padding: 0.5rem 0.65rem;
+    margin-bottom: 0.5rem;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.35rem;
+}
+
+.controllab-inspector-title {
+    align-self: center;
+    font-size: 0.9rem;
+}
+
+.controllab-field,
+.controllab-classify-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-bottom: 0;
+    font-size: 0.8rem;
+}
+
+.controllab-field input {
+    width: 7.5rem;
+}
+
+.controllab-classify {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding: 0.5rem 0.65rem;
+    margin-bottom: 0.5rem;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.35rem;
+}
+
+.controllab-classify-title {
+    align-self: center;
 }
 
 .controllab-blocks td:last-child {

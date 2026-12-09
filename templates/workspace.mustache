@@ -17,18 +17,25 @@
 {{!
     @template filter_controllab/workspace
 
-    The ControlLab workspace frame: toolbar with the exercise menu, the block diagram and the table of blocks.
-    The diagram and the table rows are filled by JavaScript.
+    The ControlLab workspace frame: toolbar (exercise menu, undo/redo, auto-layout, topology badge), block palette,
+    technical documentation, interactive block diagram, property inspector, system classification panel and block table.
 
     Example context (json):
     {
         "showPresets": true,
-        "uniq": "x1y2z3",
+        "editable": true,
+        "canClassify": true,
+        "uniq": "u1",
         "presetGroups": [
             {"label": "Control loops", "presets": [
                 {"id": "p02_closed_p", "label": "Closed loop with a P controller", "selected": true},
                 {"id": "p03_boiler_pid", "label": "Temperature control with a PID controller", "selected": false}
             ]}
+        ],
+        "palette": [
+            {"type": "step", "label": "Step input"},
+            {"type": "sum", "label": "Summing point"},
+            {"type": "gain", "label": "Gain"}
         ]
     }
 }}
@@ -36,7 +43,7 @@
     <div class="controllab-toolbar" role="toolbar" aria-label="{{#str}} toolbar, filter_controllab {{/str}}">
         {{#showPresets}}
         <label class="controllab-preset-label" for="controllab-preset-{{uniq}}">{{#str}} preset, filter_controllab {{/str}}</label>
-        <select id="controllab-preset-{{uniq}}" class="custom-select controllab-preset" data-action="preset">
+        <select id="controllab-preset-{{uniq}}" class="custom-select form-select controllab-preset" data-action="preset">
             {{#presetGroups}}
             <optgroup label="{{label}}">
                 {{#presets}}
@@ -46,11 +53,66 @@
             {{/presetGroups}}
         </select>
         {{/showPresets}}
+        <div class="controllab-edit-actions{{^editable}} d-none{{/editable}}" data-region="edit-actions">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="undo" disabled>
+                {{#str}} undo, filter_controllab {{/str}}
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="redo" disabled>
+                {{#str}} redo, filter_controllab {{/str}}
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="autolayout">
+                {{#str}} autolayout, filter_controllab {{/str}}
+            </button>
+        </div>
+        <span class="badge badge-info bg-info text-dark controllab-topology d-none" data-region="topology"></span>
     </div>
-    <p class="controllab-note text-muted">{{#str}} readonlynote, filter_controllab {{/str}}</p>
+
+    <div class="controllab-palette{{^editable}} d-none{{/editable}}" data-region="palette" role="group"
+         aria-label="{{#str}} palette, filter_controllab {{/str}}">
+        <span class="controllab-palette-title">{{#str}} addblock, filter_controllab {{/str}}</span>
+        {{#palette}}
+        <button type="button" class="btn btn-sm btn-outline-primary controllab-palette-btn" data-add-block="{{type}}">
+            {{label}}
+        </button>
+        {{/palette}}
+    </div>
+
+    <div class="controllab-description d-none" data-region="description"></div>
+    <div class="controllab-status" data-region="status" role="status" aria-live="polite"></div>
     <div class="controllab-diagram-wrap" data-region="diagram"></div>
+    <div class="controllab-inspector d-none" data-region="inspector"></div>
+
+    <div class="controllab-classify{{^canClassify}} d-none{{/canClassify}}" data-region="classification">
+        <span class="controllab-classify-title">{{#str}} classification, filter_controllab {{/str}}</span>
+        <label class="controllab-classify-field" for="controllab-cls-loop-{{uniq}}">
+            <span>{{#str}} classify_loop, filter_controllab {{/str}}</span>
+            <select id="controllab-cls-loop-{{uniq}}" class="custom-select form-select form-select-sm" data-classify="loop">
+                <option value="">{{#str}} classify_choose, filter_controllab {{/str}}</option>
+                <option value="open">{{#str}} classify_loop_open, filter_controllab {{/str}}</option>
+                <option value="closed">{{#str}} classify_loop_closed, filter_controllab {{/str}}</option>
+            </select>
+        </label>
+        <label class="controllab-classify-field" for="controllab-cls-domain-{{uniq}}">
+            <span>{{#str}} classify_domain, filter_controllab {{/str}}</span>
+            <select id="controllab-cls-domain-{{uniq}}" class="custom-select form-select form-select-sm" data-classify="domain">
+                <option value="">{{#str}} classify_choose, filter_controllab {{/str}}</option>
+                <option value="analog">{{#str}} classify_domain_analog, filter_controllab {{/str}}</option>
+                <option value="digital">{{#str}} classify_domain_digital, filter_controllab {{/str}}</option>
+            </select>
+        </label>
+        <label class="controllab-classify-field" for="controllab-cls-signal-{{uniq}}">
+            <span>{{#str}} classify_signal, filter_controllab {{/str}}</span>
+            <select id="controllab-cls-signal-{{uniq}}" class="custom-select form-select form-select-sm" data-classify="signal">
+                <option value="">{{#str}} classify_choose, filter_controllab {{/str}}</option>
+                <option value="continuous">{{#str}} classify_signal_continuous, filter_controllab {{/str}}</option>
+                <option value="discrete">{{#str}} classify_signal_discrete, filter_controllab {{/str}}</option>
+                <option value="binary">{{#str}} classify_signal_binary, filter_controllab {{/str}}</option>
+            </select>
+        </label>
+    </div>
+
     <table class="table table-sm controllab-blocks">
-        <caption class="sr-only">{{#str}} blocks, filter_controllab {{/str}}</caption>
+        <caption class="sr-only visually-hidden">{{#str}} blocks, filter_controllab {{/str}}</caption>
         <thead>
             <tr>
                 <th scope="col">{{#str}} blockid, filter_controllab {{/str}}</th>

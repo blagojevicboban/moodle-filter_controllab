@@ -11,6 +11,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Texts used by JavaScript. Only the English fallback lives here (for Node tests and as a safety net); Moodle
@@ -23,6 +24,7 @@
 
 /* eslint-disable camelcase */
 export const STR = {
+    block_added: 'Added block {$a}.',
     block_const: 'Constant',
     block_gain: 'Gain',
     block_pid: 'PID controller',
@@ -33,15 +35,35 @@ export const STR = {
     block_sensor: 'Measuring transducer',
     block_step: 'Step input',
     block_sum: 'Summing point',
+    cannot_delete: 'This block is locked and cannot be deleted.',
+    delete_block: 'Delete block',
+    delete_wire: 'Delete wire',
     diagramlabel: 'Block diagram of the control system',
     empty: 'This system has no blocks yet.',
     invalid: 'The ControlLab model is not valid: {$a}',
+    locked_block: 'Locked',
+    port_in: 'Input port {$a}',
+    port_out: 'Output port {$a}',
     preset_p01_open_loop: 'Open loop: step response of a process',
     preset_p02_closed_p: 'Closed loop with a P controller',
     preset_p03_boiler_pid: 'Temperature control with a PID controller',
     preset_p04_relay: 'On/off (relay) temperature control',
+    preset_p05_steam_boiler: 'Steam boiler functional block diagram',
+    preset_p06_complete_loop: 'Exercise: complete the closed loop',
+    preset_p07_classify_open: 'Exercise: classify the control system',
+    presetgroup_exercises: 'Block diagram exercises',
     presetgroup_regulation: 'Control loops',
     presetgroup_structure: 'Structure of a system',
+    signal_label: 'Signal label',
+    signal_placeholder: 'e.g. e(t)',
+    sum_signs: 'Signs (+ / -)',
+    topology_closed: 'Closed-loop (feedback)',
+    topology_open: 'Open-loop',
+    wire_connected: 'Connection added.',
+    wire_error: 'Cannot connect: {$a}',
+    wire_pick_in: 'Select an input port to complete the connection, or press Escape to cancel.',
+    wire_pick_out: 'Select an output port to complete the connection, or press Escape to cancel.',
+    wire_selected: 'Wire: {$a}',
 };
 /* eslint-enable camelcase */
 

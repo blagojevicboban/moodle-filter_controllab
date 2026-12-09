@@ -184,6 +184,33 @@ export function modelCases() {
         blocks: [{id: 'a', type: 'gain', k: '1'}, {id: 'b', type: 'gain', k: '2'}], links: [['a', 'b'], ['b', 'a']]});
     cases.push({schema: 'controllab-v1', meta: {dtMs: 10, durationMs: 1000}, plant: {type: 'second_order', gain: '1', tau1Ms: 50,
         tau2Ms: 49}, blocks: [], links: []});
+    edit((m) => {
+        m.meta.description = 123;
+    });
+    edit((m) => {
+        m.plant.x = -10;
+    });
+    edit((m) => {
+        m.blocks[0].y = 1.5;
+    });
+    edit((m) => {
+        m.links[0] = ['sp', 'sum.1', 'w(t)'];
+    });
+    edit((m) => {
+        m.links[0] = ['sp', 'sum.1', 'a'.repeat(33)];
+    });
+    edit((m) => {
+        m.classification = {loop: 'closed', domain: 'analog', signal: 'continuous'};
+    });
+    edit((m) => {
+        m.classification = {loop: 'maybe'};
+    });
+    edit((m) => {
+        m.constraints = {locked: ['sp', 'plant'], mode: 'classify', hideAnalysis: true};
+    });
+    edit((m) => {
+        m.constraints = {mode: 'unknown'};
+    });
     return cases.map((model) => ({model, error: validate(model)}));
 }
 

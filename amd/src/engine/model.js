@@ -11,6 +11,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * The ControlLab model (controllab-v1): a block diagram of a control system with one process (the plant).
@@ -52,8 +53,41 @@ export const BLOCKS = {
 
 export const SENSOR_KINDS = ['linear'];
 
+/** Allowed values of the optional classification object. */
+export const CLASSIFICATION = {
+    loop: ['open', 'closed'],
+    domain: ['analog', 'digital'],
+    signal: ['continuous', 'discrete', 'binary'],
+};
+
+/** Allowed editor modes in constraints.mode. */
+export const MODES = ['sandbox', 'readonly', 'classify'];
+
 const ID = /^[A-Za-z][A-Za-z0-9_]*$/;
 const MAX_MS = 600000;
+const MAX_SIGNAL_LABEL = 32;
+
+/**
+ * Default parameters when adding a new block from the palette.
+ *
+ * @param {string} type block type
+ * @param {string} id unique block id
+ * @returns {object}
+ */
+export function defaultBlock(type, id) {
+    const defaults = {
+        step: {from: '0', to: '1', atMs: 1000},
+        ramp: {from: '0', to: '1', atMs: 1000, durMs: 5000},
+        'const': {value: '1'},
+        sum: {signs: '+-'},
+        gain: {k: '1'},
+        saturation: {lo: '0', hi: '100'},
+        pid: {kp: '1', ti: '0', td: '0'},
+        relay: {low: '0', high: '100', on: '2', off: '-2'},
+        sensor: {kind: 'linear'},
+    };
+    return Object.assign({id, type}, defaults[type] || {});
+}
 
 /**
  * Check the numeric parameters of a plant or a block.
@@ -70,6 +104,21 @@ function badParam(node, spec) {
     }
     for (const key of spec.ms) {
         if (!Number.isInteger(node[key]) || node[key] < 0 || node[key] > MAX_MS) {
+            return key;
+        }
+    }
+    return null;
+}
+
+/**
+ * Check optional x/y layout coordinates on a node.
+ *
+ * @param {object} node plant or block
+ * @returns {(string|null)}
+ */
+function badCoords(node) {
+    for (const key of ['x', 'y']) {
+        if (node[key] !== undefined && (!Number.isInteger(node[key]) || node[key] < 0 || node[key] > 10000)) {
             return key;
         }
     }
@@ -107,6 +156,25 @@ function badBlock(block) {
     if (block.type === 'sensor' && block.kind !== undefined && !SENSOR_KINDS.includes(block.kind)) {
         return 'kind';
     }
+    return badCoords(block);
+}
+
+/**
+ * Check the meta object.
+ *
+ * @param {*} meta model.meta
+ * @returns {(string|null)}
+ */
+function badMeta(meta) {
+    if (!meta || typeof meta !== 'object' || !Number.isInteger(meta.dtMs) || meta.dtMs < 1 || meta.dtMs > 100) {
+        return 'meta dtMs';
+    }
+    if (!Number.isInteger(meta.durationMs) || meta.durationMs < meta.dtMs || meta.durationMs > MAX_MS) {
+        return 'meta durationMs';
+    }
+    if (meta.description !== undefined && typeof meta.description !== 'string') {
+        return 'meta description';
+    }
     return null;
 }
 
@@ -117,24 +185,21 @@ function badBlock(block) {
  * @returns {(string|null)}
  */
 function badHead(model) {
-    const meta = model.meta;
-    if (!meta || typeof meta !== 'object' || !Number.isInteger(meta.dtMs) || meta.dtMs < 1 || meta.dtMs > 100) {
-        return 'meta dtMs';
-    }
-    if (!Number.isInteger(meta.durationMs) || meta.durationMs < meta.dtMs || meta.durationMs > MAX_MS) {
-        return 'meta durationMs';
+    const metaErr = badMeta(model.meta);
+    if (metaErr !== null) {
+        return metaErr;
     }
     const plant = model.plant;
     if (!plant || typeof plant !== 'object' || !Object.prototype.hasOwnProperty.call(PLANTS, plant.type)) {
         return 'plant type';
     }
-    const bad = badParam(plant, PLANTS[plant.type]);
+    const bad = badParam(plant, PLANTS[plant.type]) || badCoords(plant);
     if (bad !== null) {
         return 'plant ' + bad;
     }
     for (const key of PLANTS[plant.type].ms) {
-        const minimum = key === 'deadMs' ? 0 : 5 * meta.dtMs;
-        if (plant[key] < minimum || (key === 'deadMs' && plant[key] % meta.dtMs !== 0)) {
+        const minimum = key === 'deadMs' ? 0 : 5 * model.meta.dtMs;
+        if (plant[key] < minimum || (key === 'deadMs' && plant[key] % model.meta.dtMs !== 0)) {
             return 'plant ' + key;
         }
     }
@@ -178,34 +243,104 @@ export function endpoint(text) {
 }
 
 /**
+ * Check the target endpoint of a link.
+ *
+ * @param {object} to parsed endpoint {id, port}
+ * @param {string} label error prefix
+ * @param {Map<string, object>} nodes block ids
+ * @param {Set<string>} used occupied input keys
+ * @returns {(string|null)}
+ */
+function badLinkTarget(to, label, nodes, used) {
+    const target = nodes.get(to.id);
+    if (to.id !== PLANT_ID && !target) {
+        return label;
+    }
+    const inputs = target && target.type === 'sum' ? target.signs.length : 1;
+    const isSource = to.id !== PLANT_ID && BLOCKS[target.type].source;
+    if (isSource || to.port > inputs || (to.port === 0 && inputs > 1)) {
+        return label + ' target';
+    }
+    const key = to.id + '.' + Math.max(to.port, 1);
+    if (used.has(key)) {
+        return label + ' duplicate input';
+    }
+    used.add(key);
+    return null;
+}
+
+/**
+ * Check one link entry.
+ *
+ * @param {*} link [from, to] or [from, to, label]
+ * @param {string} label error prefix
+ * @param {Map<string, object>} nodes block ids
+ * @param {Set<string>} used occupied input keys
+ * @returns {(string|null)}
+ */
+function badLink(link, label, nodes, used) {
+    const okLen = Array.isArray(link) && (link.length === 2 || link.length === 3);
+    if (!okLen || (link.length === 3 && (typeof link[2] !== 'string' || link[2].length > MAX_SIGNAL_LABEL))) {
+        return label;
+    }
+    const from = endpoint(link[0]);
+    const to = from ? endpoint(link[1]) : null;
+    if (!from || !to || from.port !== 0 || (from.id !== PLANT_ID && !nodes.has(from.id))) {
+        return label;
+    }
+    return badLinkTarget(to, label, nodes, used);
+}
+
+/**
  * Check the links.
  *
- * @param {Array} links list of [from, to]
+ * @param {Array} links list of [from, to] or [from, to, label]
  * @param {Map<string, object>} nodes block ids
  * @returns {(string|null)}
  */
 function badLinks(links, nodes) {
     const used = new Set();
     for (let i = 0; i < links.length; i++) {
-        const label = 'link ' + (i + 1);
-        const from = Array.isArray(links[i]) && links[i].length === 2 ? endpoint(links[i][0]) : null;
-        const to = from ? endpoint(links[i][1]) : null;
-        if (!from || !to || from.port !== 0 || (from.id !== PLANT_ID && !nodes.has(from.id))) {
-            return label;
+        const err = badLink(links[i], 'link ' + (i + 1), nodes, used);
+        if (err !== null) {
+            return err;
         }
-        const target = nodes.get(to.id);
-        if (to.id !== PLANT_ID && !target) {
-            return label;
+    }
+    return null;
+}
+
+/**
+ * Check optional classification and constraints sections.
+ *
+ * @param {object} model parsed JSON
+ * @returns {(string|null)}
+ */
+function badExtras(model) {
+    if (model.classification !== undefined) {
+        const cls = model.classification;
+        if (!cls || typeof cls !== 'object' || Array.isArray(cls)) {
+            return 'classification';
         }
-        const inputs = target && target.type === 'sum' ? target.signs.length : 1;
-        if ((to.id !== PLANT_ID && BLOCKS[target.type].source) || to.port > inputs || (to.port === 0 && inputs > 1)) {
-            return label + ' target';
+        for (const [key, allowed] of Object.entries(CLASSIFICATION)) {
+            if (cls[key] !== undefined && !allowed.includes(cls[key])) {
+                return 'classification ' + key;
+            }
         }
-        const key = to.id + '.' + Math.max(to.port, 1);
-        if (used.has(key)) {
-            return label + ' duplicate input';
+    }
+    if (model.constraints !== undefined) {
+        const con = model.constraints;
+        if (!con || typeof con !== 'object' || Array.isArray(con)) {
+            return 'constraints';
         }
-        used.add(key);
+        if (con.locked !== undefined && (!Array.isArray(con.locked) || con.locked.some((id) => typeof id !== 'string'))) {
+            return 'constraints locked';
+        }
+        if (con.mode !== undefined && !MODES.includes(con.mode)) {
+            return 'constraints mode';
+        }
+        if (con.hideAnalysis !== undefined && typeof con.hideAnalysis !== 'boolean') {
+            return 'constraints hideAnalysis';
+        }
     }
     return null;
 }
@@ -218,9 +353,9 @@ function badLinks(links, nodes) {
  */
 function hasAlgebraicLoop(links) {
     const next = new Map();
-    links.forEach(([from, to]) => {
-        const a = endpoint(from).id;
-        const b = endpoint(to).id;
+    links.forEach((link) => {
+        const a = endpoint(link[0]).id;
+        const b = endpoint(link[1]).id;
         if (a !== PLANT_ID && b !== PLANT_ID) {
             next.set(a, (next.get(a) || []).concat(b));
         }
@@ -265,7 +400,70 @@ export function validate(model) {
     if (links !== null) {
         return links;
     }
-    return hasAlgebraicLoop(model.links) ? 'algebraic loop' : null;
+    if (hasAlgebraicLoop(model.links)) {
+        return 'algebraic loop';
+    }
+    return badExtras(model);
+}
+
+/**
+ * Reachable node ids starting from one node (not including start unless there is a non-empty path back to it).
+ *
+ * @param {Map<string, string[]>} adj adjacency list
+ * @param {string} start starting node id
+ * @param {boolean} stopAtPlant do not traverse out of PLANT_ID after starting
+ * @returns {Set<string>}
+ */
+function reachable(adj, start, stopAtPlant) {
+    const seen = new Set();
+    const queue = (adj.get(start) || []).slice();
+    while (queue.length > 0) {
+        const cur = queue.shift();
+        if (seen.has(cur)) {
+            continue;
+        }
+        seen.add(cur);
+        if (!stopAtPlant || cur !== PLANT_ID) {
+            (adj.get(cur) || []).forEach((n) => queue.push(n));
+        }
+    }
+    return seen;
+}
+
+/**
+ * Structural topology analysis of a valid controllab-v1 model.
+ *
+ * @param {object} model valid model
+ * @returns {{closedLoop: boolean, negativeFeedback: boolean, hasSourceToPlant: boolean}}
+ */
+export function analyzeTopology(model) {
+    const adj = new Map();
+    const edges = model.links.map((link) => {
+        const a = endpoint(link[0]).id;
+        const t = endpoint(link[1]);
+        adj.set(a, (adj.get(a) || []).concat(t.id));
+        return {from: a, to: t.id, port: Math.max(t.port, 1)};
+    });
+    const fromPlant = reachable(adj, PLANT_ID, true);
+    const closedLoop = fromPlant.has(PLANT_ID);
+    const byId = new Map(model.blocks.map((b) => [b.id, b]));
+    let negativeFeedback = false;
+    if (closedLoop) {
+        for (const edge of edges) {
+            const target = byId.get(edge.to);
+            const isMinus = target && target.type === 'sum' && target.signs[edge.port - 1] === '-';
+            if (isMinus && (edge.from === PLANT_ID || fromPlant.has(edge.from))) {
+                if (reachable(adj, target.id, true).has(PLANT_ID)) {
+                    negativeFeedback = true;
+                    break;
+                }
+            }
+        }
+    }
+    const hasSourceToPlant = model.blocks.some(
+        (b) => BLOCKS[b.type].source && reachable(adj, b.id, true).has(PLANT_ID)
+    );
+    return {closedLoop, negativeFeedback, hasSourceToPlant};
 }
 
 /**
@@ -275,8 +473,9 @@ export function validate(model) {
  * @returns {object[]} {id, type, params}
  */
 export function describe(model) {
+    const skip = new Set(['id', 'type', 'x', 'y']);
     const text = (node) => Object.entries(node)
-        .filter(([key]) => key !== 'id' && key !== 'type')
+        .filter(([key]) => !skip.has(key))
         .map(([key, value]) => key + '=' + (Array.isArray(value) ? value.join('..') : value))
         .join(', ');
     const rows = model.blocks.map((block) => ({id: block.id, type: block.type, params: text(block)}));

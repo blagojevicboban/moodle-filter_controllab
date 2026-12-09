@@ -11,24 +11,25 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Block diagram of a model: layout() computes boxes and orthogonal wires (pure, testable in Node), draw() paints them as
- * SVG. Blocks are placed in columns by the longest forward path; wires that go back (the feedback) run in channels below.
+ * Block diagram of a model: layout() computes boxes and routed orthogonal wires (pure, testable in Node), draw() paints
+ * them as SVG with ports, signal labels and interactive hooks for the diagram editor.
  *
  * @module     filter_controllab/ui/diagram
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {endpoint, PLANT_ID} from '../engine/model';
+import {BLOCKS, endpoint, PLANT_ID} from '../engine/model';
+import {routeEdges} from './route';
 
 export const NODE_W = 140;
 export const NODE_H = 52;
-export const GAP_X = 60;
-export const GAP_Y = 24;
-export const PAD = 16;
-const CHANNEL = 12;
+export const GAP_X = 64;
+export const GAP_Y = 28;
+export const PAD = 24;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
@@ -67,19 +68,51 @@ function search(ids, edges) {
 }
 
 /**
- * Compute the layout of a valid model.
+ * Number of input ports for a block.
+ *
+ * @param {object} block model block
+ * @returns {number}
+ */
+function inputCount(block) {
+    if (BLOCKS[block.type].source) {
+        return 0;
+    }
+    return block.type === 'sum' ? block.signs.length : 1;
+}
+
+/**
+ * Compute the layout of a valid model. Respects explicit integer x/y coordinates on nodes when present and falls back
+ * to layered forward placement otherwise; routes all wires around node bodies via routeEdges().
  *
  * @param {object} model controllab-v1 model
- * @returns {object} {width, height, nodes: [{id, kind, x, y, w, h, layer, row}], edges: [{from, to, back, points}]}
+ * @returns {object} {width, height, nodes, edges}
  */
 export function layout(model) {
     const nodes = model.blocks.map((block) => ({
-        id: block.id, kind: block.type, inputs: block.type === 'sum' ? block.signs.length : 1,
+        id: block.id,
+        kind: block.type,
+        inputs: inputCount(block),
+        signs: block.type === 'sum' ? block.signs : '',
+        rawX: Number.isInteger(block.x) ? block.x : null,
+        rawY: Number.isInteger(block.y) ? block.y : null,
     }));
-    nodes.push({id: PLANT_ID, kind: PLANT_ID, inputs: 1});
-    const edges = model.links.map(([from, to]) => {
-        const target = endpoint(to);
-        return {from: endpoint(from).id, to: target.id, port: Math.max(target.port, 1)};
+    nodes.push({
+        id: PLANT_ID,
+        kind: PLANT_ID,
+        inputs: 1,
+        signs: '',
+        rawX: Number.isInteger(model.plant.x) ? model.plant.x : null,
+        rawY: Number.isInteger(model.plant.y) ? model.plant.y : null,
+    });
+    const edges = model.links.map((link, index) => {
+        const target = endpoint(link[1]);
+        return {
+            index,
+            from: endpoint(link[0]).id,
+            to: target.id,
+            port: Math.max(target.port, 1),
+            label: link.length === 3 ? link[2] : '',
+        };
     });
     const {back, order} = search(nodes.map((node) => node.id), edges);
     const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -97,35 +130,20 @@ export function layout(model) {
     nodes.forEach((node) => {
         node.row = rows.get(node.layer) || 0;
         rows.set(node.layer, node.row + 1);
-        node.x = PAD + node.layer * (NODE_W + GAP_X);
-        node.y = PAD + node.row * (NODE_H + GAP_Y);
+        node.x = node.rawX !== null ? node.rawX : PAD + node.layer * (NODE_W + GAP_X);
+        node.y = node.rawY !== null ? node.rawY : PAD + node.row * (NODE_H + GAP_Y);
         node.w = NODE_W;
         node.h = NODE_H;
     });
-    const maxLayer = Math.max(...nodes.map((node) => node.layer));
-    const maxRows = Math.max(...rows.values());
-    const bodyBottom = PAD + maxRows * NODE_H + (maxRows - 1) * GAP_Y;
-    let channel = 0;
     edges.forEach((edge, index) => {
-        const from = byId.get(edge.from);
-        const to = byId.get(edge.to);
-        const sy = from.y + from.h / 2;
-        const ty = to.y + (to.h * edge.port) / (to.inputs + 1);
         edge.back = back.has(index);
-        if (edge.back) {
-            const cy = bodyBottom + CHANNEL * (++channel);
-            const xs = from.x + from.w + GAP_X / 4;
-            const xt = to.x - GAP_X / 2 + (edge.port - 1) * 6;
-            edge.points = [[from.x + from.w, sy], [xs, sy], [xs, cy], [xt, cy], [xt, ty], [to.x, ty]];
-        } else {
-            const mx = to.x - GAP_X / 2 + (edge.port - 1) * 6;
-            edge.points = [[from.x + from.w, sy], [mx, sy], [mx, ty], [to.x, ty]];
-        }
-        edge.points = edge.points.filter((p, i, all) => i === 0 || p[0] !== all[i - 1][0] || p[1] !== all[i - 1][1]);
     });
+    const extra = routeEdges(nodes, edges);
+    const maxNodeRight = Math.max(...nodes.map((n) => n.x + n.w));
+    const maxNodeBottom = Math.max(...nodes.map((n) => n.y + n.h));
     return {
-        width: PAD * 2 + (maxLayer + 1) * NODE_W + maxLayer * GAP_X,
-        height: bodyBottom + PAD + CHANNEL * (channel + 1),
+        width: Math.max(maxNodeRight, extra.right) + PAD,
+        height: Math.max(maxNodeBottom, extra.bottom) + PAD,
         nodes,
         edges,
     };
@@ -145,40 +163,126 @@ function svgEl(name, attrs = {}) {
 }
 
 /**
+ * Draw input and output ports of one node.
+ *
+ * @param {Element} group node SVG group
+ * @param {object} node laid-out node
+ * @param {object} opts drawing options
+ */
+function drawPorts(group, node, opts) {
+    const interactive = Boolean(opts.interactive);
+    const wireStart = opts.wireStart || null;
+    const portLabel = opts.portLabel || ((dir, id, idx) => dir + ' ' + id + (idx ? '.' + idx : ''));
+
+    for (let p = 1; p <= node.inputs; p++) {
+        const py = Math.round(node.y + (node.h * p) / (node.inputs + 1));
+        if (node.signs) {
+            const sign = svgEl('text', {
+                x: node.x + 11, y: py + 4, 'text-anchor': 'middle', 'class': 'controllab-port-sign',
+            });
+            sign.textContent = node.signs[p - 1];
+            group.appendChild(sign);
+        }
+        const active = wireStart && wireStart.dir === 'in' && wireStart.nodeId === node.id && wireStart.port === p;
+        const attrs = {
+            cx: node.x, cy: py, r: interactive ? 6 : 3.5,
+            'class': 'controllab-port controllab-port-in' + (active ? ' is-active' : ''),
+            'data-port-dir': 'in', 'data-node-id': node.id, 'data-port-index': p,
+        };
+        if (interactive) {
+            attrs.tabindex = '0';
+            attrs.role = 'button';
+            attrs['aria-label'] = portLabel('in', node.id, p);
+        }
+        group.appendChild(svgEl('circle', attrs));
+    }
+    const outY = Math.round(node.y + node.h / 2);
+    const outActive = wireStart && wireStart.dir === 'out' && wireStart.nodeId === node.id;
+    const outAttrs = {
+        cx: node.x + node.w, cy: outY, r: interactive ? 6 : 3.5,
+        'class': 'controllab-port controllab-port-out' + (outActive ? ' is-active' : ''),
+        'data-port-dir': 'out', 'data-node-id': node.id, 'data-port-index': 0,
+    };
+    if (interactive) {
+        outAttrs.tabindex = '0';
+        outAttrs.role = 'button';
+        outAttrs['aria-label'] = portLabel('out', node.id, 0);
+    }
+    group.appendChild(svgEl('circle', outAttrs));
+}
+
+/**
  * Draw a layout into a container.
  *
  * @param {Element} container element to fill
  * @param {object} lay result of layout()
  * @param {Function} typeLabel kind -> text under the block id
  * @param {string} label accessible name of the diagram
+ * @param {object} [opts] {interactive, selectedNode, selectedEdge, wireStart, lockedIds, portLabel, arrowId}
  */
-export function draw(container, lay, typeLabel, label) {
+export function draw(container, lay, typeLabel, label, opts = {}) {
+    const arrowId = opts.arrowId || 'controllab-arrow';
+    const locked = new Set(opts.lockedIds || []);
     const svg = svgEl('svg', {
         viewBox: '0 0 ' + lay.width + ' ' + lay.height, width: lay.width, height: lay.height,
-        'class': 'controllab-diagram', role: 'img', 'aria-label': label,
+        'class': 'controllab-diagram' + (opts.interactive ? ' is-interactive' : ''),
+        role: 'img', 'aria-label': label,
     });
     const defs = svgEl('defs');
     const marker = svgEl('marker', {
-        id: 'controllab-arrow', viewBox: '0 0 8 8', refX: 8, refY: 4, markerWidth: 8, markerHeight: 8, orient: 'auto',
+        id: arrowId, viewBox: '0 0 8 8', refX: 8, refY: 4, markerWidth: 8, markerHeight: 8, orient: 'auto',
     });
     marker.appendChild(svgEl('path', {d: 'M0,0 L8,4 L0,8 z', 'class': 'controllab-arrowhead'}));
     defs.appendChild(marker);
     svg.appendChild(defs);
+
     lay.edges.forEach((edge) => {
-        svg.appendChild(svgEl('polyline', {
-            points: edge.points.map((p) => p.join(',')).join(' '), 'class': 'controllab-wire' + (edge.back ? ' is-feedback' : ''),
-            'marker-end': 'url(#controllab-arrow)',
+        const pts = edge.points.map((p) => p.join(',')).join(' ');
+        const selected = opts.selectedEdge === edge.index;
+        const g = svgEl('g', {
+            'class': 'controllab-edge' + (selected ? ' is-selected' : ''),
+            'data-edge-index': edge.index,
+        });
+        if (opts.interactive) {
+            g.appendChild(svgEl('polyline', {
+                points: pts, 'class': 'controllab-wire-hit', 'data-edge-index': edge.index,
+            }));
+        }
+        g.appendChild(svgEl('polyline', {
+            points: pts,
+            'class': 'controllab-wire' + (edge.back ? ' is-feedback' : '') + (selected ? ' is-selected' : ''),
+            'marker-end': 'url(#' + arrowId + ')',
         }));
+        if (edge.label && edge.labelPos) {
+            const lbl = svgEl('text', {
+                x: edge.labelPos.x, y: edge.labelPos.y, 'text-anchor': 'middle', 'class': 'controllab-wire-label',
+            });
+            lbl.textContent = edge.label;
+            g.appendChild(lbl);
+        }
+        svg.appendChild(g);
     });
+
     lay.nodes.forEach((node) => {
-        const group = svgEl('g', {'class': 'controllab-node controllab-node-' + node.kind});
-        group.appendChild(svgEl('rect', {x: node.x, y: node.y, width: node.w, height: node.h, rx: 6}));
+        const isSelected = opts.selectedNode === node.id;
+        const isLocked = locked.has(node.id);
+        const cls = 'controllab-node controllab-node-' + node.kind
+            + (isSelected ? ' is-selected' : '') + (isLocked ? ' is-locked' : '');
+        const group = svgEl('g', {'class': cls, 'data-node-id': node.id});
+        const rectAttrs = {x: node.x, y: node.y, width: node.w, height: node.h, rx: 6, 'data-node-body': node.id};
+        if (opts.interactive) {
+            rectAttrs.tabindex = '0';
+            rectAttrs.role = 'button';
+            rectAttrs['aria-label'] = node.id + ', ' + typeLabel(node.kind);
+        }
+        group.appendChild(svgEl('rect', rectAttrs));
         const cx = node.x + node.w / 2;
         const id = svgEl('text', {x: cx, y: node.y + 22, 'text-anchor': 'middle', 'class': 'controllab-node-id'});
         id.textContent = node.id;
         const type = svgEl('text', {x: cx, y: node.y + 40, 'text-anchor': 'middle', 'class': 'controllab-node-type'});
         type.textContent = typeLabel(node.kind);
         group.append(id, type);
+        drawPorts(group, node, opts);
         svg.appendChild(group);
     });
     container.replaceChildren(svg);

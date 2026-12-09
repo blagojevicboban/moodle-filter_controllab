@@ -11,6 +11,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * The built-in exercises of ControlLab. Each preset is a controllab-v1 model; the group and the title come from the
@@ -27,10 +28,16 @@ export const PRESETS = [
         group: 'structure',
         program: {
             schema: 'controllab-v1',
-            meta: {title: 'Open loop', dtMs: 10, durationMs: 30000},
+            meta: {
+                title: 'Open loop',
+                description: 'Open-loop control: the step input drives the process directly with no feedback path.',
+                dtMs: 10,
+                durationMs: 30000,
+            },
             plant: {type: 'first_order', gain: '2', tauMs: 5000},
             blocks: [{id: 'sp', type: 'step', from: '0', to: '1', atMs: 1000}],
-            links: [['sp', 'plant']],
+            links: [['sp', 'plant', 'u(t)']],
+            classification: {loop: 'open', domain: 'analog', signal: 'continuous'},
         },
     },
     {
@@ -38,7 +45,12 @@ export const PRESETS = [
         group: 'regulation',
         program: {
             schema: 'controllab-v1',
-            meta: {title: 'Closed loop, P', dtMs: 10, durationMs: 40000},
+            meta: {
+                title: 'Closed loop, P',
+                description: 'Closed-loop system with negative feedback and a proportional (P) controller.',
+                dtMs: 10,
+                durationMs: 40000,
+            },
             plant: {type: 'first_order', gain: '1.5', tauMs: 8000},
             blocks: [
                 {id: 'sp', type: 'step', from: '0', to: '50', atMs: 1000},
@@ -46,7 +58,14 @@ export const PRESETS = [
                 {id: 'reg', type: 'pid', kp: '2', ti: '0', td: '0'},
                 {id: 'pv', type: 'sensor', kind: 'linear'},
             ],
-            links: [['sp', 'sum.1'], ['pv', 'sum.2'], ['sum', 'reg'], ['reg', 'plant'], ['plant', 'pv']],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
         },
     },
     {
@@ -54,7 +73,12 @@ export const PRESETS = [
         group: 'regulation',
         program: {
             schema: 'controllab-v1',
-            meta: {title: 'Temperature, PID', dtMs: 10, durationMs: 90000},
+            meta: {
+                title: 'Temperature, PID',
+                description: 'Temperature control of a thermal process with dead time using a PID controller.',
+                dtMs: 10,
+                durationMs: 90000,
+            },
             plant: {type: 'first_order_dead', gain: '1', tauMs: 10000, deadMs: 2000},
             blocks: [
                 {id: 'sp', type: 'step', from: '0', to: '60', atMs: 1000},
@@ -62,7 +86,14 @@ export const PRESETS = [
                 {id: 'reg', type: 'pid', kp: '1.2', ti: '6', td: '0.5', limits: ['0', '100'], antiWindup: true},
                 {id: 'pv', type: 'sensor', kind: 'linear'},
             ],
-            links: [['sp', 'sum.1'], ['pv', 'sum.2'], ['sum', 'reg'], ['reg', 'plant'], ['plant', 'pv']],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
         },
     },
     {
@@ -70,7 +101,12 @@ export const PRESETS = [
         group: 'regulation',
         program: {
             schema: 'controllab-v1',
-            meta: {title: 'On/off control', dtMs: 10, durationMs: 120000},
+            meta: {
+                title: 'On/off control',
+                description: 'Two-position (relay) temperature control with hysteresis around the setpoint.',
+                dtMs: 10,
+                durationMs: 120000,
+            },
             plant: {type: 'first_order', gain: '1', tauMs: 20000},
             blocks: [
                 {id: 'sp', type: 'const', value: '50'},
@@ -78,7 +114,88 @@ export const PRESETS = [
                 {id: 'relay', type: 'relay', low: '0', high: '100', on: '2', off: '-2'},
                 {id: 'pv', type: 'sensor', kind: 'linear'},
             ],
-            links: [['sp', 'sum.1'], ['pv', 'sum.2'], ['sum', 'relay'], ['relay', 'plant'], ['plant', 'pv']],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'relay', 'e(t)'],
+                ['relay', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'binary'},
+        },
+    },
+    {
+        id: 'p05_steam_boiler',
+        group: 'structure',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Steam boiler functional diagram',
+                description: 'Functional block diagram of a steam boiler: setpoint w(t), discriminator (sum), amplifier (amp), ' +
+                    'actuator limit (act), boiler process (plant), and measuring transducer (pv) in negative feedback.',
+                dtMs: 10,
+                durationMs: 60000,
+            },
+            plant: {type: 'first_order_dead', gain: '1.5', tauMs: 12000, deadMs: 1000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '80', atMs: 1000},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'amp', type: 'gain', k: '2.5'},
+                {id: 'act', type: 'saturation', lo: '0', hi: '100'},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'amp', 'e(t)'],
+                ['amp', 'act', 'u1(t)'],
+                ['act', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p06_complete_loop',
+        group: 'exercises',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Complete the closed loop',
+                description: 'Add a summing point, a gain or controller, and a measuring transducer to close the negative ' +
+                    'feedback loop between sp and plant.',
+                dtMs: 10,
+                durationMs: 30000,
+            },
+            plant: {type: 'first_order', gain: '2', tauMs: 6000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '40', atMs: 1000},
+            ],
+            links: [],
+            constraints: {locked: ['sp', 'plant']},
+        },
+    },
+    {
+        id: 'p07_classify_open',
+        group: 'exercises',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Classify the control system',
+                description: 'Inspect the block diagram and classify the system by loop structure, domain and signal type.',
+                dtMs: 10,
+                durationMs: 20000,
+            },
+            plant: {type: 'first_order', gain: '1.5', tauMs: 5000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '10', atMs: 1000},
+                {id: 'amp', type: 'gain', k: '2'},
+            ],
+            links: [
+                ['sp', 'amp', 'w(t)'],
+                ['amp', 'plant', 'u(t)'],
+            ],
+            constraints: {mode: 'classify', hideAnalysis: true},
         },
     },
 ];
