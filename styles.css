@@ -1,0 +1,72 @@
+.controllab-workspace {
+    border: 1px solid #ced4da;
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    margin: 0.5rem 0;
+}
+
+.controllab-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.controllab-preset {
+    max-width: 100%;
+    width: auto;
+}
+
+.controllab-diagram-wrap {
+    overflow-x: auto;
+    margin-bottom: 0.5rem;
+}
+
+.controllab-diagram {
+    max-width: 100%;
+    height: auto;
+}
+
+.controllab-node rect {
+    fill: #f1f3f5;
+    stroke: #495057;
+    stroke-width: 1.5;
+}
+
+.controllab-node-plant rect {
+    fill: #e7f5ff;
+}
+
+.controllab-node-pid rect,
+.controllab-node-relay rect {
+    fill: #fff3bf;
+}
+
+.controllab-node text {
+    fill: #212529;
+    font-size: 13px;
+}
+
+.controllab-node-type {
+    font-size: 11px;
+    fill: #495057;
+}
+
+.controllab-wire {
+    fill: none;
+    stroke: #495057;
+    stroke-width: 1.5;
+}
+
+.controllab-wire.is-feedback {
+    stroke-dasharray: 5 3;
+}
+
+.controllab-arrowhead {
+    fill: #495057;
+}
+
+.controllab-blocks td:last-child {
+    overflow-wrap: anywhere;
+}

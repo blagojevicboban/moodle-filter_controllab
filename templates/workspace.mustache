@@ -1,0 +1,63 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template filter_controllab/workspace
+
+    The ControlLab workspace frame: toolbar with the exercise menu, the block diagram and the table of blocks.
+    The diagram and the table rows are filled by JavaScript.
+
+    Example context (json):
+    {
+        "showPresets": true,
+        "uniq": "x1y2z3",
+        "presetGroups": [
+            {"label": "Control loops", "presets": [
+                {"id": "p02_closed_p", "label": "Closed loop with a P controller", "selected": true},
+                {"id": "p03_boiler_pid", "label": "Temperature control with a PID controller", "selected": false}
+            ]}
+        ]
+    }
+}}
+<div class="controllab-workspace" data-region="controllab">
+    <div class="controllab-toolbar" role="toolbar" aria-label="{{#str}} toolbar, filter_controllab {{/str}}">
+        {{#showPresets}}
+        <label class="controllab-preset-label" for="controllab-preset-{{uniq}}">{{#str}} preset, filter_controllab {{/str}}</label>
+        <select id="controllab-preset-{{uniq}}" class="custom-select controllab-preset" data-action="preset">
+            {{#presetGroups}}
+            <optgroup label="{{label}}">
+                {{#presets}}
+                <option value="{{id}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                {{/presets}}
+            </optgroup>
+            {{/presetGroups}}
+        </select>
+        {{/showPresets}}
+    </div>
+    <p class="controllab-note text-muted">{{#str}} readonlynote, filter_controllab {{/str}}</p>
+    <div class="controllab-diagram-wrap" data-region="diagram"></div>
+    <table class="table table-sm controllab-blocks">
+        <caption class="sr-only">{{#str}} blocks, filter_controllab {{/str}}</caption>
+        <thead>
+            <tr>
+                <th scope="col">{{#str}} blockid, filter_controllab {{/str}}</th>
+                <th scope="col">{{#str}} blocktype, filter_controllab {{/str}}</th>
+                <th scope="col">{{#str}} blockparams, filter_controllab {{/str}}</th>
+            </tr>
+        </thead>
+        <tbody data-region="blocks"></tbody>
+    </table>
+</div>

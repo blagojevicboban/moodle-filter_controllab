@@ -1,0 +1,4 @@
+filter:
+  notPaths:
+    - tests/unit
+    - tests/golden

@@ -1,0 +1,40 @@
+<div>
+  <p><strong>ControlLab Viewer: a Control Systems Simulator for Moodle</strong></p>
+  <p><em>Block diagrams of control systems shown inside pages, books, lessons and quizzes. Early alpha: the simulation is on its way.</em></p>
+  <div>
+    <a href="https://github.com/blagojevicboban/moodle-filter_controllab/actions" target="_blank" rel="noreferrer noopener"><img src="https://github.com/blagojevicboban/moodle-filter_controllab/actions/workflows/ci.yml/badge.svg" alt="Moodle Plugin CI"></a>
+    <a href="https://moodle.org" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Moodle-4.5%20to%205.3-orange.svg" alt="Moodle 4.5 to 5.3"></a>
+    <a href="https://github.com/blagojevicboban/moodle-filter_controllab" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License GPL v3"></a>
+  </div>
+
+  <hr>
+  <p><strong>What's new in 0.1.0</strong></p>
+  <ul>
+    <li><strong>Skeleton:</strong> the system model with validation, a read-only block diagram with the feedback wire and a table of blocks, and four starter exercises. The simulation, the oscilloscope and the diagram editor follow.</li>
+  </ul>
+
+  <hr>
+  <p><strong>Core features</strong></p>
+  <ul>
+    <li><strong>Embed:</strong> a div with the data-controllab attribute becomes a ControlLab workspace in any text the filter is enabled for.</li>
+    <li><strong>No server needed:</strong> everything runs in the browser.</li>
+    <li><strong>Exact numbers:</strong> fixed-point arithmetic, so the browser and the server grade a response identically.</li>
+    <li><strong>Languages:</strong> English, Serbian Latin and Serbian Cyrillic.</li>
+  </ul>
+
+  <hr>
+  <p><strong>The ControlLab plugins</strong></p>
+  <p>ControlLab has three plugins that work together. Install the filter first.</p>
+  <ul>
+    <li><strong>ControlLab Viewer (filter_controllab):</strong> the control systems simulator. (this plugin)</li>
+    <li><strong>ControlLab for TinyMCE (tiny_controllab):</strong> a TinyMCE button that inserts and edits systems in pages, books, lessons and quiz text.</li>
+    <li><strong>ControlLab question type (qtype_controllab):</strong> auto-graded control systems questions; the PHP server recomputes the grade by running the simulation.</li>
+  </ul>
+
+  <hr>
+  <p><strong>Requirements and privacy</strong></p>
+  <ul>
+    <li>Moodle 4.5 to 5.3.</li>
+    <li>The plugin stores no personal data.</li>
+  </ul>
+</div>
