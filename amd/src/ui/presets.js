@@ -277,6 +277,69 @@ export const PRESETS = [
             classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
         },
     },
+    {
+        id: 'p11_pt100_bench',
+        group: 'sensors',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Pt100 static characteristic',
+                description: 'Vary temperature from -50 to 300 C on the Sensorbench, record points, plot the static ' +
+                    'characteristic and compute the sensitivity (Ohm/C).',
+                dtMs: 20,
+                durationMs: 10000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 2000},
+            blocks: [
+                {id: 'sp', type: 'const', value: '100'},
+                {id: 'pv', type: 'sensor', kind: 'pt100'},
+            ],
+            links: [['sp', 'plant'], ['plant', 'pv']],
+            constraints: {mode: 'sensorbench'},
+        },
+    },
+    {
+        id: 'p12_pressure_hysteresis',
+        group: 'sensors',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Pressure transmitter with hysteresis',
+                description: 'Sweep pressure up from 0 to 10 bar and back down to 0 bar, recording points in both directions ' +
+                    'to observe the 4-20 mA characteristic and measure hysteresis.',
+                dtMs: 20,
+                durationMs: 10000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 2000},
+            blocks: [
+                {id: 'sp', type: 'const', value: '5'},
+                {id: 'pv', type: 'sensor', kind: 'pressure', hysteresis: '0.8'},
+            ],
+            links: [['sp', 'plant'], ['plant', 'pv']],
+            constraints: {mode: 'sensorbench'},
+        },
+    },
+    {
+        id: 'p13_faulty_sensor',
+        group: 'sensors',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Diagnose and replace a faulty sensor',
+                description: 'Test the 4-20 mA pressure transmitter across its range, identify the fault type, and replace ' +
+                    'the faulty transducer.',
+                dtMs: 20,
+                durationMs: 10000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 2000},
+            blocks: [
+                {id: 'sp', type: 'const', value: '5'},
+                {id: 'pv', type: 'sensor', kind: 'pressure', fault: {type: 'open'}},
+            ],
+            links: [['sp', 'plant'], ['plant', 'pv']],
+            constraints: {mode: 'sensorbench', hideFault: true, locked: ['sp', 'plant']},
+        },
+    },
 ];
 
 /**

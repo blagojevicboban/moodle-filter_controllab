@@ -26,6 +26,7 @@
  */
 
 import {parseQ} from './fixed';
+import {FAULT_TYPES, SENSOR_CATALOG} from './sensors';
 
 export const SCHEMA = 'controllab-v1';
 export const PLANT_ID = 'plant';
@@ -51,7 +52,7 @@ export const BLOCKS = {
     sensor: {q: [], ms: []},
 };
 
-export const SENSOR_KINDS = ['linear'];
+export const SENSOR_KINDS = Object.keys(SENSOR_CATALOG);
 
 /** Allowed values of the optional classification object. */
 export const CLASSIFICATION = {
@@ -61,7 +62,7 @@ export const CLASSIFICATION = {
 };
 
 /** Allowed editor modes in constraints.mode. */
-export const MODES = ['sandbox', 'readonly', 'classify'];
+export const MODES = ['sandbox', 'readonly', 'classify', 'sensorbench'];
 
 const ID = /^[A-Za-z][A-Za-z0-9_]*$/;
 const MAX_MS = 600000;
@@ -126,6 +127,40 @@ function badCoords(node) {
 }
 
 /**
+ * Check optional sensor-specific fields (kind, offset, hysteresis, drift, fault).
+ *
+ * @param {object} block sensor block
+ * @returns {(string|null)}
+ */
+function badSensor(block) {
+    if (block.kind !== undefined && !SENSOR_KINDS.includes(block.kind)) {
+        return 'kind';
+    }
+    if (block.offset !== undefined && parseQ(block.offset) === null) {
+        return 'offset';
+    }
+    if (block.hysteresis !== undefined) {
+        const h = parseQ(block.hysteresis);
+        if (h === null || h < 0) {
+            return 'hysteresis';
+        }
+    }
+    if (block.drift !== undefined && parseQ(block.drift) === null) {
+        return 'drift';
+    }
+    if (block.fault !== undefined) {
+        const f = block.fault;
+        if (!f || typeof f !== 'object' || Array.isArray(f) || !FAULT_TYPES.includes(f.type)) {
+            return 'fault';
+        }
+        if (f.value !== undefined && parseQ(f.value) === null) {
+            return 'fault';
+        }
+    }
+    return null;
+}
+
+/**
  * Check one block beyond its numeric parameters.
  *
  * @param {object} block block
@@ -153,8 +188,11 @@ function badBlock(block) {
     if (block.type === 'saturation' && parseQ(block.lo) >= parseQ(block.hi)) {
         return 'lo';
     }
-    if (block.type === 'sensor' && block.kind !== undefined && !SENSOR_KINDS.includes(block.kind)) {
-        return 'kind';
+    if (block.type === 'sensor') {
+        const sErr = badSensor(block);
+        if (sErr !== null) {
+            return sErr;
+        }
     }
     return badCoords(block);
 }
@@ -310,7 +348,87 @@ function badLinks(links, nodes) {
 }
 
 /**
- * Check optional classification and constraints sections.
+ * Check sensorbench.samples array.
+ *
+ * @param {*} samples recorded samples
+ * @returns {(string|null)}
+ */
+function badBenchSamples(samples) {
+    if (!Array.isArray(samples) || samples.length > 200) {
+        return 'sensorbench samples';
+    }
+    for (const s of samples) {
+        if (!s || typeof s !== 'object' || parseQ(s.x) === null || parseQ(s.y) === null) {
+            return 'sensorbench samples';
+        }
+        if (s.dir !== undefined && s.dir !== 'up' && s.dir !== 'down') {
+            return 'sensorbench samples';
+        }
+    }
+    return null;
+}
+
+/**
+ * Check optional sensorbench section.
+ *
+ * @param {*} sb model.sensorbench
+ * @returns {(string|null)}
+ */
+function badSensorbench(sb) {
+    if (!sb || typeof sb !== 'object' || Array.isArray(sb)) {
+        return 'sensorbench';
+    }
+    if (sb.samples !== undefined) {
+        const sErr = badBenchSamples(sb.samples);
+        if (sErr !== null) {
+            return sErr;
+        }
+    }
+    if (sb.sensitivity !== undefined && parseQ(sb.sensitivity) === null) {
+        return 'sensorbench sensitivity';
+    }
+    if (sb.hysteresis !== undefined && parseQ(sb.hysteresis) === null) {
+        return 'sensorbench hysteresis';
+    }
+    if (sb.selectedKind !== undefined && !SENSOR_KINDS.includes(sb.selectedKind)) {
+        return 'sensorbench selectedKind';
+    }
+    if (sb.faultGuess !== undefined && !FAULT_TYPES.includes(sb.faultGuess)) {
+        return 'sensorbench faultGuess';
+    }
+    if (sb.replaced !== undefined && typeof sb.replaced !== 'boolean') {
+        return 'sensorbench replaced';
+    }
+    return null;
+}
+
+/**
+ * Check optional constraints section.
+ *
+ * @param {*} con model.constraints
+ * @returns {(string|null)}
+ */
+function badConstraints(con) {
+    if (!con || typeof con !== 'object' || Array.isArray(con)) {
+        return 'constraints';
+    }
+    if (con.locked !== undefined && (!Array.isArray(con.locked) || con.locked.some((id) => typeof id !== 'string'))) {
+        return 'constraints locked';
+    }
+    if (con.mode !== undefined && !MODES.includes(con.mode)) {
+        return 'constraints mode';
+    }
+    if (con.hideAnalysis !== undefined && typeof con.hideAnalysis !== 'boolean') {
+        return 'constraints hideAnalysis';
+    }
+    if (con.hideFault !== undefined && typeof con.hideFault !== 'boolean') {
+        return 'constraints hideFault';
+    }
+    return null;
+}
+
+/**
+ * Check optional classification, constraints and sensorbench sections.
  *
  * @param {object} model parsed JSON
  * @returns {(string|null)}
@@ -328,21 +446,12 @@ function badExtras(model) {
         }
     }
     if (model.constraints !== undefined) {
-        const con = model.constraints;
-        if (!con || typeof con !== 'object' || Array.isArray(con)) {
-            return 'constraints';
-        }
-        if (con.locked !== undefined && (!Array.isArray(con.locked) || con.locked.some((id) => typeof id !== 'string'))) {
-            return 'constraints locked';
-        }
-        if (con.mode !== undefined && !MODES.includes(con.mode)) {
-            return 'constraints mode';
-        }
-        if (con.hideAnalysis !== undefined && typeof con.hideAnalysis !== 'boolean') {
-            return 'constraints hideAnalysis';
+        const cErr = badConstraints(model.constraints);
+        if (cErr !== null) {
+            return cErr;
         }
     }
-    return null;
+    return model.sensorbench !== undefined ? badSensorbench(model.sensorbench) : null;
 }
 
 /**

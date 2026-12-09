@@ -26,6 +26,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseQ, formatQ, mulq, divq, SAT} from '../../amd/src/engine/fixed.js';
 import {validate} from '../../amd/src/engine/model.js';
+import {evalSensor, SENSOR_CATALOG} from '../../amd/src/engine/sensors.js';
 import {simulate} from '../../amd/src/engine/sim.js';
 import {PRESETS} from '../../amd/src/ui/presets.js';
 
@@ -302,6 +303,36 @@ export function simCases() {
     });
 }
 
+/**
+ * Build golden sensor cases across all 10 transducer kinds, hysteresis, offset, drift and faults.
+ *
+ * @returns {object[]}
+ */
+export function sensorCases() {
+    const out = [];
+    for (const [kind, spec] of Object.entries(SENSOR_CATALOG)) {
+        const lo = Number(spec.min);
+        const hi = Number(spec.max);
+        const mid = Math.round((lo + hi) / 2);
+        for (const x of [spec.min, String(mid), spec.max]) {
+            const sensor = {id: 'pv', type: 'sensor', kind};
+            out.push({sensor, x, dir: 'up', step: 0, y: evalSensor(sensor, parseQ(x), 'up', 0)});
+        }
+    }
+    const extras = [
+        {sensor: {id: 'pv', type: 'sensor', kind: 'pressure', hysteresis: '0.8'}, x: '5', dir: 'up', step: 0},
+        {sensor: {id: 'pv', type: 'sensor', kind: 'pressure', hysteresis: '0.8'}, x: '5', dir: 'down', step: 0},
+        {sensor: {id: 'pv', type: 'sensor', kind: 'pt100', fault: {type: 'offset', value: '3.5'}}, x: '100', dir: 'up', step: 0},
+        {sensor: {id: 'pv', type: 'sensor', kind: 'pt100', fault: {type: 'drift', value: '0.5'}}, x: '100', dir: 'up', step: 4},
+        {sensor: {id: 'pv', type: 'sensor', kind: 'pressure', fault: {type: 'stuck', value: '12'}}, x: '8', dir: 'up', step: 0},
+        {sensor: {id: 'pv', type: 'sensor', kind: 'pressure', fault: {type: 'open'}}, x: '8', dir: 'up', step: 0},
+    ];
+    for (const e of extras) {
+        out.push(Object.assign({}, e, {y: evalSensor(e.sensor, parseQ(e.x), e.dir, e.step)}));
+    }
+    return out;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const targets = [here, path.resolve(here, '../../../moodle-qtype_controllab/tests/fixtures')];
     for (const dir of targets) {
@@ -310,6 +341,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             fs.writeFileSync(path.join(dir, 'fixed-cases.json'), JSON.stringify(fixedCases()) + '\n');
             fs.writeFileSync(path.join(dir, 'model-cases.json'), JSON.stringify(modelCases()) + '\n');
             fs.writeFileSync(path.join(dir, 'sim-cases.json'), JSON.stringify(simCases()) + '\n');
+            fs.writeFileSync(path.join(dir, 'sensor-cases.json'), JSON.stringify(sensorCases()) + '\n');
         }
     }
 }

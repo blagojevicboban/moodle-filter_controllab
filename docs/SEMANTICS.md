@@ -117,3 +117,16 @@ Each check has `type`, optional `weight` (positive number, default `1`), and opt
 - `stable` (phase B): checks `maxAbsY <= maxAbs` (default `"10000"`) and `tailBand <= maxTailBand` (default `"2"`), and that
   `y` never hits Q16 saturation (`SAT`).
 - `tune` (phase B): combines `lockedIntact` (against `startprogram.constraints.locked`) with `step_response` thresholds.
+- `characteristic` (phase C): checks student-recorded Sensorbench points (`model.sensorbench.samples`) against the transducer's
+  Q16 model within Q16 `tolerance`, minimum point count (`minPoints`), input range span (`minSpanPct`), optional
+  `checkSensitivity` / `checkHysteresis`, and optional catalog selection (`expectedKind`).
+- `fault_id` (phase C): checks student's fault diagnosis (`model.sensorbench.faultGuess === expectedFault`) and optionally
+  `requireReplaced` (student replaced the faulty sensor with a healthy one).
+
+## Measuring transducers and Sensorbench (phase C)
+
+`sensor.kind` supports 10 transducers: `linear`, `pt100`, `ntc`, `thermocouple`, `potentiometer`, `encoder`, `tachogenerator`,
+`pressure`, `level`, `flow`. Optional parameters on a `sensor` block: `offset` (Q16 string), `hysteresis` (non-negative Q16
+string; `-h/2` on rising input, `+h/2` on falling input), `drift` (Q16 string per step/reading index), and `fault`
+(`{type: "none"|"offset"|"drift"|"stuck"|"open", value?: Q16String}`). Student bench measurements and diagnoses are stored in
+the optional `model.sensorbench` object.

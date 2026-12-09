@@ -26,6 +26,7 @@
 
 import {addq, clampq, divq, mulq, ONE, parseQ, ratioQ, SAT, subq} from './fixed';
 import {BLOCKS, endpoint, PLANT_ID} from './model';
+import {evalSensor} from './sensors';
 
 /**
  * Deterministic topological order of model.blocks (breaking loops at PLANT_ID; ties follow model.blocks order).
@@ -112,6 +113,9 @@ function compileBlock(block, dtSecQ) {
         c.integral = 0;
         c.prevE = 0;
         c.filtD = 0;
+    } else if (block.type === 'sensor') {
+        c.raw = block;
+        c.prevX = 0;
     }
     return c;
 }
@@ -208,6 +212,11 @@ function evalBlock(b, tMs, step, dtSecQ, vals, inputs) {
     }
     if (b.type === 'pid') {
         return evalPid(b, x, step, dtSecQ);
+    }
+    if (b.type === 'sensor') {
+        const dir = x >= b.prevX ? 'up' : 'down';
+        b.prevX = x;
+        return evalSensor(b.raw, x, dir, Math.trunc(tMs / 10000));
     }
     return x;
 }

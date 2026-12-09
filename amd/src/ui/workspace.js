@@ -34,6 +34,7 @@ import {
 } from './modelops';
 import {findPreset, PRESETS} from './presets';
 import {drawScope} from './scope';
+import {renderSensorbench} from './sensorbench';
 import {t} from './strings';
 import {renderTuner} from './tuner';
 
@@ -88,6 +89,8 @@ export class Workspace {
         this.wireStart = null;
         this.drag = null;
         this.showControl = true;
+        this.benchInput = null;
+        this.benchDir = 'up';
         this.history = new History();
         this.changeCallback = null;
         this.ready = this.render();
@@ -123,7 +126,7 @@ export class Workspace {
      * @returns {string} 'sandbox', 'readonly' or 'classify'
      */
     resolveMode(model) {
-        if (this.options.mode === 'readonly' || this.options.mode === 'classify') {
+        if (this.options.mode === 'readonly' || this.options.mode === 'classify' || this.options.mode === 'sensorbench') {
             return this.options.mode;
         }
         if (model && model.constraints && model.constraints.mode) {
@@ -176,6 +179,8 @@ export class Workspace {
         this.selectedNode = null;
         this.selectedEdge = null;
         this.wireStart = null;
+        this.benchInput = null;
+        this.benchDir = 'up';
         this.setStatus('');
         if (problem !== null) {
             this.program = null;
@@ -236,6 +241,7 @@ export class Workspace {
         this.root.querySelector('[data-region="topology"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="inspector"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="tuner"]')?.classList.add('d-none');
+        this.root.querySelector('[data-region="sensorbench"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="scope-chart"]')?.replaceChildren();
         this.root.querySelector('[data-region="scope-metrics"]')?.replaceChildren();
     }
@@ -277,7 +283,103 @@ export class Workspace {
             onLive: (id, patch) => this.handleTune(id, patch, false),
             onCommit: (id, patch) => this.handleTune(id, patch, true),
         });
+        this.refreshSensorbench();
         this.refreshScope();
+    }
+
+    /**
+     * Render the Sensorbench panel when in sensorbench mode or when a non-linear/configured transducer is present.
+     */
+    refreshSensorbench() {
+        const el = this.root.querySelector('[data-region="sensorbench"]');
+        if (!el || !this.program) {
+            return;
+        }
+        const sensor = this.program.blocks.find((b) => b.type === 'sensor') || null;
+        const show = Boolean(sensor) && (
+            this.effectiveMode === 'sensorbench'
+            || (sensor.kind && sensor.kind !== 'linear')
+            || sensor.hysteresis !== undefined
+            || (sensor.fault && sensor.fault.type !== 'none')
+        );
+        if (!show) {
+            el.replaceChildren();
+            el.classList.add('d-none');
+            return;
+        }
+        renderSensorbench(el, {
+            model: this.program,
+            sensor,
+            readOnly: this.effectiveMode === 'readonly',
+            inputVal: this.benchInput,
+            dir: this.benchDir,
+        }, {
+            onInputChange: (val) => {
+                if (this.benchInput !== null && val !== this.benchInput) {
+                    this.benchDir = val < this.benchInput ? 'down' : 'up';
+                }
+                this.benchInput = val;
+                this.refreshSensorbench();
+            },
+            onRecord: (pt) => this.updateBench((sb) => {
+                sb.samples = (sb.samples || []).concat([pt]);
+            }),
+            onClear: () => this.updateBench((sb) => {
+                delete sb.samples;
+            }),
+            onFieldChange: (key, val) => this.updateBench((sb) => {
+                if (val === '') {
+                    delete sb[key];
+                } else {
+                    sb[key] = val;
+                }
+            }),
+            onFaultGuess: (val) => this.updateBench((sb) => {
+                if (val === '') {
+                    delete sb.faultGuess;
+                } else {
+                    sb.faultGuess = val;
+                }
+            }),
+            onReplace: (sensorId) => {
+                const next = cloneModel(this.program);
+                const s = next.blocks.find((b) => b.id === sensorId);
+                if (s) {
+                    delete s.fault;
+                }
+                next.sensorbench = Object.assign({}, next.sensorbench || {}, {replaced: true});
+                if (validate(next) === null) {
+                    this.commit(next, t('bench_replaced'));
+                }
+            },
+            onSelectKind: (kind) => this.updateBench((sb) => {
+                sb.selectedKind = kind;
+            }),
+        });
+    }
+
+    /**
+     * Mutate model.sensorbench safely, validate and commit.
+     *
+     * @param {Function} mutator callback(sensorbenchObject)
+     */
+    updateBench(mutator) {
+        if (!this.program || this.effectiveMode === 'readonly') {
+            return;
+        }
+        const next = cloneModel(this.program);
+        next.sensorbench = Object.assign({}, next.sensorbench || {});
+        mutator(next.sensorbench);
+        if (Object.keys(next.sensorbench).length === 0) {
+            delete next.sensorbench;
+        }
+        const err = validate(next);
+        if (err !== null) {
+            this.setStatus(t('invalid', err), true);
+            this.refreshSensorbench();
+            return;
+        }
+        this.commit(next);
     }
 
     /**
@@ -352,6 +454,7 @@ export class Workspace {
                 badge.classList.remove('d-none');
             }
         }
+        const hideFault = Boolean(this.program.constraints && this.program.constraints.hideFault);
         const rows = this.root.querySelector('[data-region="blocks"]');
         rows.replaceChildren();
         describe(this.program).forEach((row) => {
@@ -359,7 +462,8 @@ export class Workspace {
             if (editable && row.id === this.selectedNode) {
                 tr.className = 'table-active';
             }
-            [row.id, t('block_' + row.type), row.params].forEach((value) => {
+            const params = hideFault ? row.params.replace(/,?\s*fault=[^,]+/g, '') : row.params;
+            [row.id, t('block_' + row.type), params].forEach((value) => {
                 const cell = document.createElement('td');
                 cell.textContent = value;
                 tr.appendChild(cell);
@@ -784,6 +888,8 @@ export class Workspace {
         this.selectedNode = null;
         this.selectedEdge = null;
         this.wireStart = null;
+        this.benchInput = null;
+        this.benchDir = 'up';
         this.setStatus('');
         this.refresh();
         this.notifyChange();
@@ -801,6 +907,8 @@ export class Workspace {
         this.selectedNode = null;
         this.selectedEdge = null;
         this.wireStart = null;
+        this.benchInput = null;
+        this.benchDir = 'up';
         this.setStatus('');
         this.refresh();
         this.notifyChange();

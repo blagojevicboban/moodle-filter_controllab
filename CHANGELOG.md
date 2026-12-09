@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 - 2026-12-09 (alpha, phase C)
+- Measuring transducer engine (`engine/sensors.js`) covering 10 transducers in Q16 fixed-point: linear, Pt100, NTC 10k,
+  type-K thermocouple, rotary potentiometer, incremental encoder, DC tachogenerator, pressure (4-20 mA), level (4-20 mA),
+  and quadratic flow (4-20 mA), plus offset, hysteresis, drift, and faults (offset, drift, stuck, open-circuit).
+- Interactive Sensorbench (`ui/sensorbench.js`): stimulus slider with rising/falling direction tracking, live digital meter,
+  point recording, SVG static characteristic chart, sensitivity and hysteresis inputs, fault diagnosis and sensor replacement,
+  and transducer catalog table.
+- Phase C presets (`p11_pt100_bench`, `p12_pressure_hysteresis`, `p13_faulty_sensor`), golden sensor cases
+  (`sensor-cases.json`) shared with `qtype_controllab`, and EN/SR strings.
+
 ## 0.3.0 - 2026-12-09 (alpha, phase B)
 - Deterministic Q16 time-domain simulation engine (`engine/sim.js`) with explicit Euler integration for first-order,
   first-order with dead time, second-order and integrator plants, plus step/ramp/const sources, summing points, gain,
