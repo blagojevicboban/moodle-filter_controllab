@@ -758,3 +758,112 @@
 .controllab-classlive-name {
     width: 10rem;
 }
+
+.controllab-workspace:fullscreen,
+.controllab-workspace.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    margin: 0;
+    border-radius: 0;
+    overflow-y: auto;
+    background: #fff;
+}
+
+.controllab-workspace[data-theme="dark"] {
+    background: #1a1d21;
+    color: #e9ecef;
+    border-color: #343a40;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-palette,
+.controllab-workspace[data-theme="dark"] .controllab-description,
+.controllab-workspace[data-theme="dark"] .controllab-inspector,
+.controllab-workspace[data-theme="dark"] .controllab-classify,
+.controllab-workspace[data-theme="dark"] .controllab-scope,
+.controllab-workspace[data-theme="dark"] .controllab-scene,
+.controllab-workspace[data-theme="dark"] .controllab-tuner,
+.controllab-workspace[data-theme="dark"] .controllab-fuzzy,
+.controllab-workspace[data-theme="dark"] .controllab-digital,
+.controllab-workspace[data-theme="dark"] .controllab-sensorbench,
+.controllab-workspace[data-theme="dark"] .controllab-wiring,
+.controllab-workspace[data-theme="dark"] .controllab-report,
+.controllab-workspace[data-theme="dark"] .controllab-classlive,
+.controllab-workspace[data-theme="dark"] .controllab-catalog {
+    background: #24282e;
+    border-color: #3d434c;
+    color: #e9ecef;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-scope-svg,
+.controllab-workspace[data-theme="dark"] .controllab-scene-svg,
+.controllab-workspace[data-theme="dark"] .controllab-bench-svg,
+.controllab-workspace[data-theme="dark"] .controllab-fuzzy-svg,
+.controllab-workspace[data-theme="dark"] .controllab-wiring-svg {
+    background: #1a1d21;
+    border-color: #3d434c;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-scope-bg,
+.controllab-workspace[data-theme="dark"] .controllab-wiring-mod {
+    fill: #24282e;
+    stroke: #495057;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-scope-grid {
+    stroke: #343a40;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-scope-axis,
+.controllab-workspace[data-theme="dark"] .controllab-wire-label,
+.controllab-workspace[data-theme="dark"] .controllab-scene-readout,
+.controllab-workspace[data-theme="dark"] .controllab-status {
+    fill: #ced4da;
+    color: #ced4da;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-node rect {
+    fill: #2b3038;
+    stroke: #868e96;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-node-plant rect {
+    fill: #1b3650;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-node-pid rect,
+.controllab-workspace[data-theme="dark"] .controllab-node-relay rect,
+.controllab-workspace[data-theme="dark"] .controllab-node-fuzzy rect {
+    fill: #45391b;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-node-sensor rect {
+    fill: #1a3c34;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-node text,
+.controllab-workspace[data-theme="dark"] .controllab-port-sign {
+    fill: #f1f3f5;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-node-type {
+    fill: #adb5bd;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-wire,
+.controllab-workspace[data-theme="dark"] .controllab-wiring-wire {
+    stroke: #adb5bd;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-arrowhead {
+    fill: #adb5bd;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-metric {
+    background: #343a40;
+    color: #f1f3f5;
+}
+
+.controllab-workspace[data-theme="dark"] .table {
+    color: #e9ecef;
+}

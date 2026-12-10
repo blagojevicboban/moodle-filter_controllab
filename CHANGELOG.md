@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 - 2026-12-10 (stable)
+- First stable release (`MATURITY_STABLE`) for Moodle 4.5 to 5.3: 29 built-in exercises across block diagrams, PID control,
+  10 measuring transducers and Sensorbench, DC motor speed/position servos, relay and 3x3/5x5 fuzzy controllers, digital
+  ZOH/ADC sampling, 6 process SVG scenes, 4-20 mA / 0-10 V measuring-chain wiring, fault-finding exercises, printable HTML
+  lab reports, BroadcastChannel class live mode, fullscreen, dark/light theme toggle and restore-original button.
+- Updated `description.html`, `README.md`, and `docs/SEMANTICS.md` for 1.0.0.
+
 ## 0.8.0 - 2026-12-10 (alpha, phase G)
 - Four fault-finding exercises (`p26_bug_positive_fb`, `p27_bug_missing_i`, `p28_bug_saturated`, `p29_bug_sensor_offset`)
   covering reversed feedback polarity, missing integral action, saturated actuator and offset sensor fault.

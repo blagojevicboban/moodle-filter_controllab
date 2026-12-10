@@ -87,8 +87,10 @@ export class Workspace {
         this.options = options;
         this.uniq = 'u' + (++counter);
         this.program = null;
+        this.originalProgram = options.originalProgram ? cloneModel(options.originalProgram) : null;
         this.lastLayout = null;
         this.effectiveMode = 'sandbox';
+        this.theme = 'light';
         this.selectedNode = null;
         this.selectedEdge = null;
         this.wireStart = null;
@@ -124,13 +126,110 @@ export class Workspace {
             showAnalyzer: this.options.showAnalyzer !== false,
             editable: mode === 'sandbox',
             canClassify: mode === 'sandbox' || mode === 'classify',
+            canRestore: mode !== 'readonly',
             uniq: this.uniq,
             presetGroups: presetGroups(preset),
             palette: PALETTE_TYPES.map((type) => ({type, label: t('block_' + type)})),
         });
         Templates.replaceNodeContents(this.root, html.html, html.js);
+        this.initTheme();
         this.bindEvents();
-        this.load(initial);
+        this.load(initial, !this.originalProgram);
+    }
+
+    /**
+     * Load persisted theme preference ('light' or 'dark') from localStorage.
+     */
+    initTheme() {
+        try {
+            const saved = window.localStorage.getItem('controllab-theme');
+            if (saved === 'dark' || saved === 'light') {
+                this.theme = saved;
+            }
+        } catch (e) {
+            // Storage unavailable; keep default light theme.
+        }
+        this.applyTheme();
+    }
+
+    /**
+     * Apply the current theme to the workspace element and update the toggle button text.
+     */
+    applyTheme() {
+        const ws = this.root.querySelector('.controllab-workspace');
+        if (ws) {
+            ws.dataset.theme = this.theme;
+        }
+        const btn = this.root.querySelector('[data-action="toggle-theme"]');
+        if (btn) {
+            btn.textContent = t(this.theme === 'dark' ? 'theme_light' : 'theme_dark');
+        }
+    }
+
+    /**
+     * Switch between dark and light themes and persist the choice.
+     */
+    toggleTheme() {
+        this.theme = this.theme === 'dark' ? 'light' : 'dark';
+        try {
+            window.localStorage.setItem('controllab-theme', this.theme);
+        } catch (e) {
+            // Ignore storage errors.
+        }
+        this.applyTheme();
+    }
+
+    /**
+     * Toggle fullscreen mode on the workspace container (with CSS fallback if Fullscreen API is unavailable).
+     */
+    toggleFullscreen() {
+        const ws = this.root.querySelector('.controllab-workspace');
+        if (!ws) {
+            return;
+        }
+        if (document.fullscreenElement === ws) {
+            document.exitFullscreen?.();
+            ws.classList.remove('is-fullscreen');
+        } else if (ws.classList.contains('is-fullscreen')) {
+            ws.classList.remove('is-fullscreen');
+        } else if (ws.requestFullscreen) {
+            ws.requestFullscreen().catch(() => {
+                ws.classList.add('is-fullscreen');
+                this.syncFullscreenButton();
+            });
+        } else {
+            ws.classList.add('is-fullscreen');
+        }
+        this.syncFullscreenButton();
+    }
+
+    /**
+     * Update the fullscreen button label.
+     */
+    syncFullscreenButton() {
+        const ws = this.root.querySelector('.controllab-workspace');
+        const btn = this.root.querySelector('[data-action="toggle-fullscreen"]');
+        if (!ws || !btn) {
+            return;
+        }
+        const active = document.fullscreenElement === ws || ws.classList.contains('is-fullscreen');
+        btn.textContent = t(active ? 'fullscreen_exit' : 'fullscreen_enter');
+    }
+
+    /**
+     * Restore the original model (starting preset or quiz startProgram) as an undoable step.
+     */
+    restoreOriginal() {
+        if (!this.originalProgram || this.effectiveMode === 'readonly') {
+            return;
+        }
+        this.selectedNode = null;
+        this.selectedEdge = null;
+        this.wireStart = null;
+        this.wiringTerm = null;
+        this.benchInput = null;
+        this.benchDir = 'up';
+        this.commit(cloneModel(this.originalProgram), t('restored'));
     }
 
     /**
@@ -161,6 +260,7 @@ export class Workspace {
         this.root.querySelector('[data-action="undo"]')?.addEventListener('click', () => this.undo());
         this.root.querySelector('[data-action="redo"]')?.addEventListener('click', () => this.redo());
         this.root.querySelector('[data-action="autolayout"]')?.addEventListener('click', () => this.autoLayout());
+        this.root.querySelector('[data-action="restore"]')?.addEventListener('click', () => this.restoreOriginal());
         this.root.querySelector('[data-action="toggle-report"]')?.addEventListener('click', () => {
             this.showReport = !this.showReport;
             this.refreshPedagogy();
@@ -169,6 +269,9 @@ export class Workspace {
             this.showClassLive = !this.showClassLive;
             this.refreshPedagogy();
         });
+        this.root.querySelector('[data-action="toggle-theme"]')?.addEventListener('click', () => this.toggleTheme());
+        this.root.querySelector('[data-action="toggle-fullscreen"]')?.addEventListener('click', () => this.toggleFullscreen());
+        document.addEventListener('fullscreenchange', () => this.syncFullscreenButton());
         this.root.querySelector('[data-action="show-control"]')?.addEventListener('change', (ev) => {
             this.showControl = Boolean(ev.target.checked);
             this.refreshScope();
@@ -196,8 +299,9 @@ export class Workspace {
      * Load a model as the new baseline (resets undo history).
      *
      * @param {object} program controllab-v1 model
+     * @param {boolean} [setOriginal=true] also store as the restore-original baseline
      */
-    load(program) {
+    load(program, setOriginal = true) {
         const problem = validate(program);
         this.selectedNode = null;
         this.selectedEdge = null;
@@ -213,6 +317,9 @@ export class Workspace {
             return;
         }
         this.program = cloneModel(program);
+        if (setOriginal) {
+            this.originalProgram = cloneModel(program);
+        }
         this.effectiveMode = this.resolveMode(this.program);
         this.history.reset(this.program);
         this.syncModePanels();
@@ -241,6 +348,7 @@ export class Workspace {
         const editable = this.effectiveMode === 'sandbox';
         const canClassify = editable || this.effectiveMode === 'classify';
         this.root.querySelector('[data-region="edit-actions"]')?.classList.toggle('d-none', !editable);
+        this.root.querySelector('[data-action="restore"]')?.classList.toggle('d-none', this.effectiveMode === 'readonly');
         this.root.querySelector('[data-region="palette"]')?.classList.toggle('d-none', !editable);
         this.root.querySelector('[data-region="classification"]')?.classList.toggle('d-none', !canClassify);
         this.root.querySelectorAll('[data-classify]').forEach((sel) => {

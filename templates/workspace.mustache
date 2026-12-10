@@ -26,6 +26,7 @@
         "showAnalyzer": true,
         "editable": true,
         "canClassify": true,
+        "canRestore": true,
         "uniq": "u1",
         "presetGroups": [
             {"label": "Control loops", "presets": [
@@ -65,11 +66,20 @@
                 {{#str}} autolayout, filter_controllab {{/str}}
             </button>
         </div>
+        <button type="button" class="btn btn-sm btn-outline-warning{{^canRestore}} d-none{{/canRestore}}" data-action="restore">
+            {{#str}} restore_original, filter_controllab {{/str}}
+        </button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-report">
             {{#str}} report_btn, filter_controllab {{/str}}
         </button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-classlive">
             {{#str}} classlive_btn, filter_controllab {{/str}}
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-theme">
+            {{#str}} theme_dark, filter_controllab {{/str}}
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-fullscreen">
+            {{#str}} fullscreen_enter, filter_controllab {{/str}}
         </button>
         <span class="badge badge-info bg-info text-dark controllab-topology d-none" data-region="topology"></span>
     </div>

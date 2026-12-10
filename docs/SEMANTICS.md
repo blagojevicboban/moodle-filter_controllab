@@ -1,4 +1,4 @@
-# ControlLab semantics (phase B)
+# ControlLab semantics (1.0.0 stable)
 
 This file is the single source of truth for how a `controllab-v1` model is validated, analysed and simulated. The JavaScript
 engine (`amd/src/engine`) and the PHP engine of `qtype_controllab` must both follow it, and every golden case runs through

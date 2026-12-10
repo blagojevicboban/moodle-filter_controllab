@@ -1,6 +1,6 @@
 <div>
   <p><strong>ControlLab Viewer: a Control Systems Simulator for Moodle</strong></p>
-  <p><em>Block diagrams of control systems shown inside pages, books, lessons and quizzes. Early alpha: the simulation is on its way.</em></p>
+  <p><em>Interactive control systems simulator for Moodle: block diagrams, PID tuning, measuring transducers, DC servos, relay and fuzzy controllers, process scenes and measuring-chain wiring, running entirely in the browser.</em></p>
   <div>
     <a href="https://github.com/blagojevicboban/moodle-filter_controllab/actions" target="_blank" rel="noreferrer noopener"><img src="https://github.com/blagojevicboban/moodle-filter_controllab/actions/workflows/ci.yml/badge.svg" alt="Moodle Plugin CI"></a>
     <a href="https://moodle.org" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Moodle-4.5%20to%205.3-orange.svg" alt="Moodle 4.5 to 5.3"></a>
@@ -8,33 +8,37 @@
   </div>
 
   <hr>
-  <p><strong>What's new in 0.1.0</strong></p>
+  <p><strong>What's new in 1.0.0</strong></p>
   <ul>
-    <li><strong>Skeleton:</strong> the system model with validation, a read-only block diagram with the feedback wire and a table of blocks, and four starter exercises. The simulation, the oscilloscope and the diagram editor follow.</li>
+    <li><strong>First stable release:</strong> complete curriculum coverage across 29 built-in exercises from block-diagram structure to PID tuning, transducers, DC servos, fuzzy logic, process scenes, wiring and fault finding.</li>
+    <li><strong>Interactive editor and oscilloscope:</strong> keyboard and touch block-diagram editing with automatic orthogonal wire routing, live SVG oscilloscope with step-response metrics, and a live PID tuner.</li>
+    <li><strong>Sensorbench and measuring-chain wiring:</strong> 10 industrial transducers with hysteresis and faults, plus a 4-20 mA / 0-10 V installation workbench with polarity and range diagnostics.</li>
+    <li><strong>Lab reports and classroom mode:</strong> printable HTML lab report export with embedded SVGs, and BroadcastChannel classroom broadcast and results board.</li>
   </ul>
 
   <hr>
   <p><strong>Core features</strong></p>
   <ul>
-    <li><strong>Embed:</strong> a div with the data-controllab attribute becomes a ControlLab workspace in any text the filter is enabled for.</li>
-    <li><strong>No server needed:</strong> everything runs in the browser.</li>
-    <li><strong>Exact numbers:</strong> fixed-point arithmetic, so the browser and the server grade a response identically.</li>
+    <li><strong>Block diagram editor:</strong> palette, two-click/keyboard port wiring, automatic obstacle-avoiding wire routing, undo/redo, signal labels, and open/closed-loop classification.</li>
+    <li><strong>Deterministic Q16 simulation:</strong> first-order, dead-time, second-order, integrator, and DC motor speed/position plants; P/PI/PD/PID (ISA with derivative filter and anti-windup), relay with hysteresis, 3x3/5x5 fuzzy logic, and digital ZOH/ADC sampling.</li>
+    <li><strong>Process and servo scenes:</strong> animated SVG scenes (position arm, speed rotor, boiler, tank, flow, pressure, humidity, lighting) driven strictly by the precomputed trace.</li>
+    <li><strong>No external server:</strong> 100% client-side in the browser; bit-identical Q16 math shared with the PHP verifier of qtype_controllab.</li>
     <li><strong>Languages:</strong> English, Serbian Latin and Serbian Cyrillic.</li>
   </ul>
 
   <hr>
   <p><strong>The ControlLab plugins</strong></p>
-  <p>ControlLab has three plugins that work together. Install the filter first.</p>
+  <p>ControlLab has three plugins that work together. Install the filter first and enable it under Site administration &gt; Plugins &gt; Filters.</p>
   <ul>
     <li><strong>ControlLab Viewer (filter_controllab):</strong> the control systems simulator. (this plugin)</li>
     <li><strong>ControlLab for TinyMCE (tiny_controllab):</strong> a TinyMCE button that inserts and edits systems in pages, books, lessons and quiz text.</li>
-    <li><strong>ControlLab question type (qtype_controllab):</strong> auto-graded control systems questions; the PHP server recomputes the grade by running the simulation.</li>
+    <li><strong>ControlLab question type (qtype_controllab):</strong> auto-graded control systems questions; the PHP server recomputes the grade deterministically.</li>
   </ul>
 
   <hr>
   <p><strong>Requirements and privacy</strong></p>
   <ul>
-    <li>Moodle 4.5 to 5.3.</li>
-    <li>The plugin stores no personal data.</li>
+    <li>Moodle 4.5 to 5.3, PHP 8.2+.</li>
+    <li>The plugin stores no personal data and makes no external network requests.</li>
   </ul>
 </div>
