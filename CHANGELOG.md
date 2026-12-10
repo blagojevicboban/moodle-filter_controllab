@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 - 2026-12-10 (alpha, phase F)
+- Six interactive SVG process scenes (`meta.scene`: `boiler`, `tank`, `flow`, `pressure`, `humidity`, `lighting`) in
+  `ui/scene.js`, driven strictly by the precomputed Q16 simulation trace with load-disturbance indicators.
+- Measuring-chain wiring workbench (`engine/wiringcheck.js`, `ui/wiring.js`) for block-teaching exercises: 24 V DC PSU,
+  transducer, amplifier and controller analogue input (`4-20 mA` / `0-10 V`) with live polarity, short-circuit, range and
+  continuity diagnostics.
+- Phase F presets (`p21_boiler_temp`, `p22_tank_level`, `p23_pressure_ctrl`, `p24_lighting_ctrl`, `p25_wiring_4_20ma`) and
+  EN/SR strings.
+
 ## 0.6.0 - 2026-12-10 (alpha, phase E)
 - Fuzzy logic controller block (`fuzzy`) in Q16 with 3x3 or 5x5 rule table, triangular membership functions and
   weighted-average defuzzification, plus interactive rule table editor and 9x9 SVG control surface heatmap (`ui/fuzzyui.js`).

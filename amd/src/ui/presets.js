@@ -536,6 +536,145 @@ export const PRESETS = [
             constraints: {locked: ['sp', 'plant']},
         },
     },
+    {
+        id: 'p21_boiler_temp',
+        group: 'processes',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Heating chamber temperature control',
+                description: 'Temperature regulation of a heating chamber (boiler) with dead time and heat-loss disturbance ' +
+                    'at t = 30 s.',
+                dtMs: 20,
+                durationMs: 60000,
+                scene: 'boiler',
+            },
+            plant: {type: 'first_order_dead', gain: '1', tauMs: 8000, deadMs: 1000, load: {atMs: 30000, value: '15'}},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '70', atMs: 1000},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '2', ti: '8', td: '0.5', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'Tref'],
+                ['pv', 'sum.2', 'Tm'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'T(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p22_tank_level',
+        group: 'processes',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Tank liquid level control',
+                description: 'Liquid level control in a storage tank with an outflow disturbance at t = 20 s.',
+                dtMs: 20,
+                durationMs: 40000,
+                scene: 'tank',
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 6000, load: {atMs: 20000, value: '20'}},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '60', atMs: 500},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '2.5', ti: '5', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'href'],
+                ['pv', 'sum.2', 'hm'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'h(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p23_pressure_ctrl',
+        group: 'processes',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Vessel pressure control',
+                description: 'Closed-loop gas pressure control in an industrial vessel with a valve opening disturbance.',
+                dtMs: 20,
+                durationMs: 20000,
+                scene: 'pressure',
+            },
+            plant: {type: 'first_order', gain: '0.1', tauMs: 2000, load: {atMs: 10000, value: '2'}},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '6', atMs: 400},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '15', ti: '2', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'pref'],
+                ['pv', 'sum.2', 'pm'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'p(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p24_lighting_ctrl',
+        group: 'processes',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Workbench lighting control',
+                description: 'Closed-loop illumination control maintaining 500 lx despite ambient daylight drop at t = 5 s.',
+                dtMs: 20,
+                durationMs: 10000,
+                scene: 'lighting',
+            },
+            plant: {type: 'first_order', gain: '8', tauMs: 600, load: {atMs: 5000, value: '120'}},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '500', atMs: 200},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '0.2', ti: '0.8', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'Eref'],
+                ['pv', 'sum.2', 'Em'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'E(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p25_wiring_4_20ma',
+        group: 'processes',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Exercise: wire a 4-20 mA measuring chain',
+                description: 'Connect the 24 V DC power supply, 2-wire 4-20 mA transducer and controller analogue input ' +
+                    'with correct polarity and select the matching controller input range.',
+                dtMs: 20,
+                durationMs: 10000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 2000},
+            blocks: [
+                {id: 'sp', type: 'const', value: '50'},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [['sp', 'plant'], ['plant', 'pv']],
+            wiring: {standard: '4-20mA', supplyV: 24, connections: []},
+            constraints: {mode: 'wiring', locked: ['sp', 'pv', 'plant']},
+        },
+    },
 ];
 
 /**

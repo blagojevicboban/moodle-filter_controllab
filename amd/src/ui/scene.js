@@ -150,8 +150,99 @@ function speedSvg(sample, rotorDeg, maxSpeed, loadActive) {
     return svg;
 }
 
+const PROCESS_UNITS = {
+    boiler: '°C',
+    tank: '%',
+    flow: 'L/min',
+    pressure: 'bar',
+    humidity: '% RH',
+    lighting: 'lx',
+};
+
 /**
- * Render an interactive servo scene panel for dc_position or dc_speed plants.
+ * Draw a compact process SVG scene (boiler, tank, flow, pressure, humidity, lighting).
+ *
+ * @param {string} kind process scene kind
+ * @param {object} sample {tMs, sp, y, u}
+ * @param {number} maxVal scale max
+ * @param {boolean} loadActive true when disturbance is active
+ * @returns {SVGElement}
+ */
+function processSvg(kind, sample, maxVal, loadActive) {
+    const svg = svgEl('svg', {
+        viewBox: '0 0 320 150', width: 320, height: 150,
+        'class': 'controllab-scene-svg controllab-scene-' + kind, role: 'img', 'aria-label': t('scene_' + kind + '_title'),
+    });
+    const scale = Math.max(1, maxVal);
+    const yRatio = Math.max(0, Math.min(1, (sample.y / ONE) / scale));
+    const spRatio = Math.max(0, Math.min(1, (sample.sp / ONE) / scale));
+    const uRatio = Math.max(0, Math.min(1, Math.abs(sample.u / ONE) / 100));
+
+    // Left graphic: vessel / dial / lamp representing the physical process.
+    if (kind === 'pressure') {
+        const cx = 80;
+        const cy = 84;
+        const r = 48;
+        svg.appendChild(svgEl('circle', {cx, cy, r, 'class': 'controllab-scene-arc'}));
+        const spA = (-135 + spRatio * 270) * Math.PI / 180;
+        const yA = (-135 + yRatio * 270) * Math.PI / 180;
+        svg.appendChild(svgEl('line', {
+            x1: cx, y1: cy, x2: (cx + r * Math.sin(spA)).toFixed(1), y2: (cy - r * Math.cos(spA)).toFixed(1),
+            'class': 'controllab-scene-target',
+        }));
+        svg.appendChild(svgEl('line', {
+            x1: cx, y1: cy, x2: (cx + (r - 6) * Math.sin(yA)).toFixed(1), y2: (cy - (r - 6) * Math.cos(yA)).toFixed(1),
+            'class': 'controllab-scene-arm',
+        }));
+        svg.appendChild(svgEl('circle', {cx, cy, r: 7, 'class': 'controllab-scene-hub'}));
+    } else if (kind === 'lighting') {
+        svg.appendChild(svgEl('circle', {
+            cx: 80, cy: 70, r: 34, fill: '#ffd43b', 'fill-opacity': (0.15 + 0.85 * yRatio).toFixed(2),
+            stroke: '#f08c00', 'stroke-width': 2,
+        }));
+        svg.appendChild(svgEl('rect', {x: 68, y: 104, width: 24, height: 14, rx: 3, 'class': 'controllab-scene-hub'}));
+    } else {
+        // Vessel / chamber / pipe with dynamic fill and actuator glow bar.
+        const vx = 38;
+        const vy = 24;
+        const vw = 84;
+        const vh = 96;
+        svg.appendChild(svgEl('rect', {x: vx, y: vy, width: vw, height: vh, rx: 8, 'class': 'controllab-scope-bg'}));
+        const fillH = Math.round(vh * yRatio);
+        const fillMap = {boiler: 'controllab-scene-heat', humidity: 'controllab-scene-humid'};
+        const fillClass = fillMap[kind] || 'controllab-scene-bar';
+        svg.appendChild(svgEl('rect', {
+            x: vx + 2, y: vy + vh - fillH, width: vw - 4, height: Math.max(0, fillH - 2), rx: 4, 'class': fillClass,
+        }));
+        const spY = (vy + vh - vh * spRatio).toFixed(1);
+        svg.appendChild(svgEl('line', {x1: vx - 6, y1: spY, x2: vx + vw + 6, y2: spY, 'class': 'controllab-scene-target'}));
+        // Actuator drive bar beneath vessel.
+        svg.appendChild(svgEl('rect', {
+            x: vx, y: vy + vh + 8, width: (vw * uRatio).toFixed(1), height: 8, rx: 3, 'class': 'controllab-scene-drive',
+        }));
+    }
+
+    // Right side: process value bar + setpoint marker + actuator bar.
+    const gx = 152;
+    const gy = 54;
+    const gw = 148;
+    const gh = 22;
+    svg.appendChild(svgEl('rect', {x: gx, y: gy, width: gw, height: gh, rx: 4, 'class': 'controllab-scope-bg'}));
+    svg.appendChild(svgEl('rect', {
+        x: gx, y: gy, width: (gw * yRatio).toFixed(1), height: gh, rx: 4, 'class': 'controllab-scene-bar',
+    }));
+    const spX = (gx + gw * spRatio).toFixed(1);
+    svg.appendChild(svgEl('line', {x1: spX, y1: gy - 6, x2: spX, y2: gy + gh + 6, 'class': 'controllab-scene-target'}));
+    if (loadActive) {
+        const badge = svgEl('text', {x: gx, y: 30, 'class': 'controllab-scene-load'});
+        badge.textContent = t('scene_load_active');
+        svg.appendChild(badge);
+    }
+    return svg;
+}
+
+/**
+ * Render an interactive scene panel for servo or process plants.
  *
  * @param {Element} container mount element
  * @param {object} model controllab-v1 model
@@ -166,13 +257,15 @@ export function renderScene(container, model, simResult) {
         return noop;
     }
     const ptype = model.plant.type;
-    if (ptype !== 'dc_position' && ptype !== 'dc_speed') {
+    const sceneKind = (model.meta && model.meta.scene)
+        || (ptype === 'dc_position' || ptype === 'dc_speed' ? ptype : null);
+    if (!sceneKind) {
         container.replaceChildren();
         container.classList.add('d-none');
         return noop;
     }
     const frames = downsample(simResult.samples, 150);
-    const maxSpeed = Math.max(10, ...frames.map((f) => Math.max(Math.abs(f.sp / ONE), Math.abs(f.y / ONE)))) * 1.15;
+    const maxVal = Math.max(10, ...frames.map((f) => Math.max(Math.abs(f.sp / ONE), Math.abs(f.y / ONE)))) * 1.15;
     const loadAt = model.plant.load ? model.plant.load.atMs : null;
 
     let idx = frames.length - 1;
@@ -181,7 +274,8 @@ export function renderScene(container, model, simResult) {
     const head = document.createElement('div');
     head.className = 'controllab-scene-head';
     const title = document.createElement('strong');
-    title.textContent = t(ptype === 'dc_position' ? 'scene_position_title' : 'scene_speed_title');
+    const titleMap = {'dc_position': 'scene_position_title', 'dc_speed': 'scene_speed_title'};
+    title.textContent = t(titleMap[sceneKind] || 'scene_' + sceneKind + '_title');
     const readout = document.createElement('span');
     readout.className = 'controllab-scene-readout';
     readout.dataset.region = 'scene-readout';
@@ -209,17 +303,22 @@ export function renderScene(container, model, simResult) {
     const drawFrame = () => {
         const s = frames[idx];
         const loadActive = loadAt !== null && s.tMs >= loadAt;
-        if (ptype === 'dc_position') {
+        if (sceneKind === 'dc_position') {
             svgWrap.replaceChildren(positionSvg(s, loadActive));
             readout.textContent = `t=${(s.tMs / 1000).toFixed(2)} s | θ=${formatQ(s.y, 1)}° | w=${formatQ(s.sp, 1)}°`;
-        } else {
+        } else if (sceneKind === 'dc_speed') {
             let deg = 0;
             for (let i = 1; i <= idx; i++) {
                 const dt = (frames[i].tMs - frames[i - 1].tMs) / 1000;
                 deg += (frames[i].y / ONE) * dt * 6;
             }
-            svgWrap.replaceChildren(speedSvg(s, deg % 360, maxSpeed, loadActive));
+            svgWrap.replaceChildren(speedSvg(s, deg % 360, maxVal, loadActive));
             readout.textContent = `t=${(s.tMs / 1000).toFixed(2)} s | ω=${formatQ(s.y, 1)} | w=${formatQ(s.sp, 1)}`;
+        } else {
+            const unit = PROCESS_UNITS[sceneKind] || '';
+            svgWrap.replaceChildren(processSvg(sceneKind, s, maxVal, loadActive));
+            const tSec = (s.tMs / 1000).toFixed(2);
+            readout.textContent = `t=${tSec} s | y=${formatQ(s.y, 1)} ${unit} | w=${formatQ(s.sp, 1)} ${unit}`;
         }
         slider.value = String(idx);
     };

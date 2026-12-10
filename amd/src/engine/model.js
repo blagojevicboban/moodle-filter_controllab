@@ -65,7 +65,17 @@ export const CLASSIFICATION = {
 };
 
 /** Allowed editor modes in constraints.mode. */
-export const MODES = ['sandbox', 'readonly', 'classify', 'sensorbench'];
+export const MODES = ['sandbox', 'readonly', 'classify', 'sensorbench', 'wiring'];
+
+/** Allowed process scene types in meta.scene. */
+export const SCENES = ['boiler', 'tank', 'flow', 'pressure', 'humidity', 'lighting'];
+
+/** Allowed wiring standards and terminals for measuring-chain exercises. */
+export const WIRING_STANDARDS = ['4-20mA', '0-10V'];
+export const WIRING_TERMINALS = [
+    'psu.+', 'psu.-', 'tx.+', 'tx.-', 'tx.out',
+    'amp.in+', 'amp.in-', 'amp.out+', 'amp.out-', 'ctrl.in+', 'ctrl.in-',
+];
 
 const ID = /^[A-Za-z][A-Za-z0-9_]*$/;
 const MAX_MS = 600000;
@@ -285,6 +295,9 @@ function badMeta(meta) {
     }
     if (meta.description !== undefined && typeof meta.description !== 'string') {
         return 'meta description';
+    }
+    if (meta.scene !== undefined && !SCENES.includes(meta.scene)) {
+        return 'meta scene';
     }
     if (meta.digital !== undefined) {
         return badDigital(meta.digital, meta.dtMs);
@@ -533,7 +546,38 @@ function badConstraints(con) {
 }
 
 /**
- * Check optional classification, constraints and sensorbench sections.
+ * Check optional wiring section (measuring-chain installation exercise).
+ *
+ * @param {*} w model.wiring
+ * @returns {(string|null)}
+ */
+function badWiring(w) {
+    if (!w || typeof w !== 'object' || Array.isArray(w)) {
+        return 'wiring';
+    }
+    if (!WIRING_STANDARDS.includes(w.standard)) {
+        return 'wiring standard';
+    }
+    if (w.supplyV !== 12 && w.supplyV !== 24) {
+        return 'wiring supplyV';
+    }
+    if (w.selectedRange !== undefined && !WIRING_STANDARDS.includes(w.selectedRange)) {
+        return 'wiring selectedRange';
+    }
+    if (!Array.isArray(w.connections) || w.connections.length > 20) {
+        return 'wiring connections';
+    }
+    for (const pair of w.connections) {
+        if (!Array.isArray(pair) || pair.length !== 2
+            || !WIRING_TERMINALS.includes(pair[0]) || !WIRING_TERMINALS.includes(pair[1]) || pair[0] === pair[1]) {
+            return 'wiring connections';
+        }
+    }
+    return null;
+}
+
+/**
+ * Check optional classification, constraints, sensorbench and wiring sections.
  *
  * @param {object} model parsed JSON
  * @returns {(string|null)}
@@ -556,7 +600,13 @@ function badExtras(model) {
             return cErr;
         }
     }
-    return model.sensorbench !== undefined ? badSensorbench(model.sensorbench) : null;
+    if (model.sensorbench !== undefined) {
+        const sErr = badSensorbench(model.sensorbench);
+        if (sErr !== null) {
+            return sErr;
+        }
+    }
+    return model.wiring !== undefined ? badWiring(model.wiring) : null;
 }
 
 /**

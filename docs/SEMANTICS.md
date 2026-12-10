@@ -147,6 +147,19 @@ Each check has `type`, optional `weight` (positive number, default `1`), and opt
   - `adcBits` (optional int, `0` or `2..16`), `adcMin` / `adcMax` (optional Q16 strings, default `"0"` / `"100"`): quantizes
     the sampled plant output `y` to `(1 << adcBits) - 1` uniform steps before feeding it to the blocks.
 
+## Process scenes and measuring-chain wiring (phase F)
+
+- `meta.scene` (optional string): one of `boiler`, `tank`, `flow`, `pressure`, `humidity`, `lighting`. Renders an SVG
+  process scene driven solely by the precomputed Q16 simulation trace.
+- `wiring` (optional object) and `constraints.mode = "wiring"`:
+  - `standard`: `"4-20mA"` or `"0-10V"`.
+  - `supplyV`: `12` or `24`.
+  - `selectedRange` (optional): `"4-20mA"` or `"0-10V"` (controller analogue input range setting).
+  - `connections`: array of `[termA, termB]` pairs over terminals `psu.+`, `psu.-`, `tx.+`, `tx.-`, `tx.out`, `amp.in+`,
+    `amp.in-`, `amp.out+`, `amp.out-`, `ctrl.in+`, `ctrl.in-`.
+  - Diagnostic rules (`wiring` check in `qtype_controllab`): detects `short_circuit`, `reversed_polarity`, `range_mismatch`,
+    `missing_power`, and `open_loop`. Passes iff all required connections for `standard` are present with zero faults.
+
 ## Measuring transducers and Sensorbench (phase C)
 
 `sensor.kind` supports 10 transducers: `linear`, `pt100`, `ntc`, `thermocouple`, `potentiometer`, `encoder`, `tachogenerator`,

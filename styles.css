@@ -642,3 +642,90 @@
     border: 1px solid #dee2e6;
     border-radius: 0.25rem;
 }
+
+.controllab-scene-heat {
+    fill: #fd7e14;
+}
+
+.controllab-scene-humid {
+    fill: #20c997;
+}
+
+.controllab-scene-drive {
+    fill: #dc3545;
+}
+
+.controllab-wiring {
+    border: 1px solid #ffc9c9;
+    background: #fff5f5;
+    border-radius: 0.35rem;
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.controllab-wiring-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.45rem;
+}
+
+.controllab-wiring-range {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0;
+    margin-left: auto;
+    font-size: 0.85rem;
+}
+
+.controllab-wiring-svg {
+    max-width: 100%;
+    height: auto;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    margin-bottom: 0.45rem;
+}
+
+.controllab-wiring-mod {
+    fill: #f8f9fa;
+    stroke: #495057;
+    stroke-width: 1.5;
+}
+
+.controllab-wiring-term {
+    stroke: #212529;
+    stroke-width: 1.5;
+    cursor: pointer;
+}
+
+.controllab-wiring-term.is-pos {
+    fill: #fa5252;
+}
+
+.controllab-wiring-term.is-neg {
+    fill: #339af0;
+}
+
+.controllab-wiring-term.is-sig {
+    fill: #40c057;
+}
+
+.controllab-wiring-term.is-active {
+    stroke: #000;
+    stroke-width: 3;
+}
+
+.controllab-wiring-wire {
+    fill: none;
+    stroke: #212529;
+    stroke-width: 2.2;
+}
+
+.controllab-wiring-diag {
+    margin-bottom: 0;
+    padding: 0.4rem 0.65rem;
+    font-size: 0.85rem;
+}

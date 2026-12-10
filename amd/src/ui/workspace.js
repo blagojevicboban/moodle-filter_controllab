@@ -39,6 +39,7 @@ import {drawScope} from './scope';
 import {renderSensorbench} from './sensorbench';
 import {t} from './strings';
 import {renderTuner} from './tuner';
+import {renderWiringPanel} from './wiring';
 
 const PALETTE_TYPES = ['step', 'ramp', 'const', 'sum', 'gain', 'saturation', 'sensor', 'pid', 'relay', 'fuzzy'];
 const MOVE_STEP = 20;
@@ -93,6 +94,7 @@ export class Workspace {
         this.showControl = true;
         this.benchInput = null;
         this.benchDir = 'up';
+        this.wiringTerm = null;
         this.stopScene = null;
         this.history = new History();
         this.changeCallback = null;
@@ -129,7 +131,8 @@ export class Workspace {
      * @returns {string} 'sandbox', 'readonly' or 'classify'
      */
     resolveMode(model) {
-        if (this.options.mode === 'readonly' || this.options.mode === 'classify' || this.options.mode === 'sensorbench') {
+        const direct = ['readonly', 'classify', 'sensorbench', 'wiring'];
+        if (direct.includes(this.options.mode)) {
             return this.options.mode;
         }
         if (model && model.constraints && model.constraints.mode) {
@@ -184,6 +187,7 @@ export class Workspace {
         this.wireStart = null;
         this.benchInput = null;
         this.benchDir = 'up';
+        this.wiringTerm = null;
         this.setStatus('');
         if (problem !== null) {
             this.program = null;
@@ -251,6 +255,7 @@ export class Workspace {
             this.stopScene = null;
         }
         this.root.querySelector('[data-region="scene"]')?.classList.add('d-none');
+        this.root.querySelector('[data-region="wiring"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="sensorbench"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="scope-chart"]')?.replaceChildren();
         this.root.querySelector('[data-region="scope-metrics"]')?.replaceChildren();
@@ -304,7 +309,68 @@ export class Workspace {
             }
         });
         this.refreshSensorbench();
+        this.refreshWiring();
         this.refreshScope();
+    }
+
+    /**
+     * Render the measuring-chain wiring panel when model.wiring is present.
+     */
+    refreshWiring() {
+        const el = this.root.querySelector('[data-region="wiring"]');
+        if (!el || !this.program) {
+            return;
+        }
+        renderWiringPanel(el, {
+            model: this.program,
+            readOnly: this.effectiveMode === 'readonly',
+            activeTerm: this.wiringTerm,
+        }, {
+            onTermClick: (term) => {
+                if (!this.wiringTerm) {
+                    this.wiringTerm = term;
+                    this.refreshWiring();
+                    return;
+                }
+                if (this.wiringTerm === term) {
+                    this.wiringTerm = null;
+                    this.refreshWiring();
+                    return;
+                }
+                const from = this.wiringTerm;
+                this.wiringTerm = null;
+                const next = cloneModel(this.program);
+                const exists = next.wiring.connections.findIndex(([a, b]) =>
+                    (a === from && b === term) || (a === term && b === from));
+                if (exists >= 0) {
+                    next.wiring.connections.splice(exists, 1);
+                } else {
+                    next.wiring.connections.push([from, term]);
+                }
+                if (validate(next) === null) {
+                    this.commit(next);
+                }
+            },
+            onRangeChange: (val) => {
+                const next = cloneModel(this.program);
+                if (val === '') {
+                    delete next.wiring.selectedRange;
+                } else {
+                    next.wiring.selectedRange = val;
+                }
+                if (validate(next) === null) {
+                    this.commit(next);
+                }
+            },
+            onClear: () => {
+                const next = cloneModel(this.program);
+                next.wiring.connections = [];
+                this.wiringTerm = null;
+                if (validate(next) === null) {
+                    this.commit(next);
+                }
+            },
+        });
     }
 
     /**
@@ -914,6 +980,7 @@ export class Workspace {
         this.wireStart = null;
         this.benchInput = null;
         this.benchDir = 'up';
+        this.wiringTerm = null;
         this.setStatus('');
         this.refresh();
         this.notifyChange();
@@ -933,6 +1000,7 @@ export class Workspace {
         this.wireStart = null;
         this.benchInput = null;
         this.benchDir = 'up';
+        this.wiringTerm = null;
         this.setStatus('');
         this.refresh();
         this.notifyChange();
