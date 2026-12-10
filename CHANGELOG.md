@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 2026-12-10 (alpha, phase E)
+- Fuzzy logic controller block (`fuzzy`) in Q16 with 3x3 or 5x5 rule table, triangular membership functions and
+  weighted-average defuzzification, plus interactive rule table editor and 9x9 SVG control surface heatmap (`ui/fuzzyui.js`).
+- Digital control support (`meta.digital`: zero-order hold sampling period `sampleMs` and uniform A/D converter quantization
+  `adcBits`), with live Ts and A/D resolution controls.
+- Phase E presets (`p17_relay_limit_cycle`, `p18_fuzzy_control`, `p19_digital_sampling`, `p20_build_relay`), extended golden
+  simulation cases (`fuzzy_3x3`, `digital_zoh_adc`), and EN/SR strings.
+
 ## 0.5.0 - 2026-12-09 (alpha, phase D)
 - DC motor servo plants in Q16 (`dc_speed` and `dc_position`) with armature saturation (`uMax`), step load-torque
   disturbance (`load: {atMs, value}`), and inner-loop tachogenerator velocity feedback (`kv`).

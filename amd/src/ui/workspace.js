@@ -26,6 +26,7 @@ import Templates from 'core/templates';
 import {analyzeTopology, describe, validate} from '../engine/model';
 import {simulate} from '../engine/sim';
 import {draw, layout} from './diagram';
+import {renderDigitalPanel, renderFuzzyPanel} from './fuzzyui';
 import {History} from './history';
 import {renderInspector} from './inspector';
 import {
@@ -39,7 +40,7 @@ import {renderSensorbench} from './sensorbench';
 import {t} from './strings';
 import {renderTuner} from './tuner';
 
-const PALETTE_TYPES = ['step', 'ramp', 'const', 'sum', 'gain', 'saturation', 'sensor', 'pid', 'relay'];
+const PALETTE_TYPES = ['step', 'ramp', 'const', 'sum', 'gain', 'saturation', 'sensor', 'pid', 'relay', 'fuzzy'];
 const MOVE_STEP = 20;
 let counter = 0;
 
@@ -243,6 +244,8 @@ export class Workspace {
         this.root.querySelector('[data-region="topology"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="inspector"]')?.classList.add('d-none');
         this.root.querySelector('[data-region="tuner"]')?.classList.add('d-none');
+        this.root.querySelector('[data-region="fuzzy"]')?.classList.add('d-none');
+        this.root.querySelector('[data-region="digital"]')?.classList.add('d-none');
         if (this.stopScene) {
             this.stopScene();
             this.stopScene = null;
@@ -289,6 +292,16 @@ export class Workspace {
         renderTuner(this.root.querySelector('[data-region="tuner"]'), this.program, editable, {
             onLive: (id, patch) => this.handleTune(id, patch, false),
             onCommit: (id, patch) => this.handleTune(id, patch, true),
+        });
+        renderFuzzyPanel(this.root.querySelector('[data-region="fuzzy"]'), this.program, editable, (id, rules) => {
+            this.handleUpdateParam(id, 'rules', rules);
+        });
+        renderDigitalPanel(this.root.querySelector('[data-region="digital"]'), this.program, editable, (patch) => {
+            const next = cloneModel(this.program);
+            next.meta.digital = Object.assign({}, next.meta.digital || {}, patch);
+            if (validate(next) === null) {
+                this.commit(next);
+            }
         });
         this.refreshSensorbench();
         this.refreshScope();

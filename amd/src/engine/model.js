@@ -51,6 +51,7 @@ export const BLOCKS = {
     saturation: {q: ['lo', 'hi'], ms: []},
     pid: {q: ['kp', 'ti', 'td'], ms: []},
     relay: {q: ['low', 'high', 'on', 'off'], ms: []},
+    fuzzy: {q: ['eMax', 'deMax', 'uMax'], ms: []},
     sensor: {q: [], ms: []},
 };
 
@@ -87,6 +88,7 @@ export function defaultBlock(type, id) {
         saturation: {lo: '0', hi: '100'},
         pid: {kp: '1', ti: '0', td: '0'},
         relay: {low: '0', high: '100', on: '2', off: '-2'},
+        fuzzy: {eMax: '50', deMax: '20', uMax: '100', size: 3, rules: [-1, -1, 0, -1, 0, 1, 0, 1, 1]},
         sensor: {kind: 'linear'},
     };
     return Object.assign({id, type}, defaults[type] || {});
@@ -163,6 +165,49 @@ function badSensor(block) {
 }
 
 /**
+ * Check fuzzy block fields (positive scales, size 3 or 5, valid rules array).
+ *
+ * @param {object} block fuzzy block
+ * @returns {(string|null)}
+ */
+function badFuzzy(block) {
+    if (parseQ(block.eMax) <= 0 || parseQ(block.deMax) <= 0 || parseQ(block.uMax) <= 0) {
+        return 'eMax';
+    }
+    if (block.size !== 3 && block.size !== 5) {
+        return 'size';
+    }
+    const maxL = (block.size - 1) / 2;
+    if (!Array.isArray(block.rules) || block.rules.length !== block.size * block.size) {
+        return 'rules';
+    }
+    if (block.rules.some((v) => !Number.isInteger(v) || v < -maxL || v > maxL)) {
+        return 'rules';
+    }
+    return null;
+}
+
+/**
+ * Check optional PID fields (limits, antiWindup).
+ *
+ * @param {object} block pid block
+ * @returns {(string|null)}
+ */
+function badPid(block) {
+    if (block.limits !== undefined) {
+        const lo = Array.isArray(block.limits) ? parseQ(block.limits[0]) : null;
+        const hi = Array.isArray(block.limits) ? parseQ(block.limits[1]) : null;
+        if (lo === null || hi === null || lo >= hi) {
+            return 'limits';
+        }
+    }
+    if (block.antiWindup !== undefined && typeof block.antiWindup !== 'boolean') {
+        return 'antiWindup';
+    }
+    return null;
+}
+
+/**
  * Check one block beyond its numeric parameters.
  *
  * @param {object} block block
@@ -173,15 +218,9 @@ function badBlock(block) {
         return 'signs';
     }
     if (block.type === 'pid') {
-        if (block.limits !== undefined) {
-            const lo = Array.isArray(block.limits) ? parseQ(block.limits[0]) : null;
-            const hi = Array.isArray(block.limits) ? parseQ(block.limits[1]) : null;
-            if (lo === null || hi === null || lo >= hi) {
-                return 'limits';
-            }
-        }
-        if (block.antiWindup !== undefined && typeof block.antiWindup !== 'boolean') {
-            return 'antiWindup';
+        const pErr = badPid(block);
+        if (pErr !== null) {
+            return pErr;
         }
     }
     if (block.type === 'relay' && parseQ(block.on) <= parseQ(block.off)) {
@@ -196,7 +235,39 @@ function badBlock(block) {
             return sErr;
         }
     }
+    if (block.type === 'fuzzy') {
+        const fErr = badFuzzy(block);
+        if (fErr !== null) {
+            return fErr;
+        }
+    }
     return badCoords(block);
+}
+
+/**
+ * Check optional meta.digital section (sampleMs, adcBits, adcMin, adcMax).
+ *
+ * @param {*} dig meta.digital
+ * @param {number} dtMs simulation step ms
+ * @returns {(string|null)}
+ */
+function badDigital(dig, dtMs) {
+    if (!dig || typeof dig !== 'object' || Array.isArray(dig)) {
+        return 'meta digital';
+    }
+    if (!Number.isInteger(dig.sampleMs) || dig.sampleMs < dtMs || dig.sampleMs > 10000 || dig.sampleMs % dtMs !== 0) {
+        return 'meta digital sampleMs';
+    }
+    if (dig.adcBits !== undefined && (!Number.isInteger(dig.adcBits)
+        || (dig.adcBits !== 0 && (dig.adcBits < 2 || dig.adcBits > 16)))) {
+        return 'meta digital adcBits';
+    }
+    const lo = dig.adcMin !== undefined ? parseQ(dig.adcMin) : parseQ('0');
+    const hi = dig.adcMax !== undefined ? parseQ(dig.adcMax) : parseQ('100');
+    if (lo === null || hi === null || lo >= hi) {
+        return 'meta digital adcMin';
+    }
+    return null;
 }
 
 /**
@@ -214,6 +285,9 @@ function badMeta(meta) {
     }
     if (meta.description !== undefined && typeof meta.description !== 'string') {
         return 'meta description';
+    }
+    if (meta.digital !== undefined) {
+        return badDigital(meta.digital, meta.dtMs);
     }
     return null;
 }

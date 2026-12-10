@@ -116,8 +116,60 @@ function compileBlock(block, dtSecQ) {
     } else if (block.type === 'sensor') {
         c.raw = block;
         c.prevX = 0;
+    } else if (block.type === 'fuzzy') {
+        c.eMax = parseQ(block.eMax);
+        c.deMax = parseQ(block.deMax);
+        c.uMax = parseQ(block.uMax);
+        c.size = block.size;
+        c.rules = block.rules;
+        c.prevE = 0;
     }
     return c;
+}
+
+/**
+ * Evaluate a fuzzy controller at Q16 (eQ, deQ) using triangular memberships and weighted-average defuzzification.
+ *
+ * @param {number} eMaxQ positive Q16 error scale
+ * @param {number} deMaxQ positive Q16 error-rate scale
+ * @param {number} uMaxQ positive Q16 output scale
+ * @param {number} size 3 or 5
+ * @param {number[]} rules size*size output levels
+ * @param {number} eQ error (Q16)
+ * @param {number} deQ error rate (Q16)
+ * @returns {number} control output (Q16)
+ */
+export function evalFuzzyPoint(eMaxQ, deMaxQ, uMaxQ, size, rules, eQ, deQ) {
+    const eNorm = clampq(divq(eQ, eMaxQ), -ONE, ONE);
+    const deNorm = clampq(divq(deQ, deMaxQ), -ONE, ONE);
+    const maxL = (size - 1) / 2;
+    const width = Math.trunc(ONE / maxL);
+    const muE = [];
+    const muDE = [];
+    for (let i = 0; i < size; i++) {
+        const c = -ONE + i * width;
+        const mE = ONE - divq(Math.abs(subq(eNorm, c)), width);
+        const mD = ONE - divq(Math.abs(subq(deNorm, c)), width);
+        muE.push(mE > 0 ? mE : 0);
+        muDE.push(mD > 0 ? mD : 0);
+    }
+    let num = 0;
+    let den = 0;
+    for (let i = 0; i < size; i++) {
+        if (muE[i] === 0) {
+            continue;
+        }
+        for (let j = 0; j < size; j++) {
+            const w = muE[i] < muDE[j] ? muE[i] : muDE[j];
+            if (w <= 0) {
+                continue;
+            }
+            const outQ = divq(mulq(rules[i * size + j] * ONE, uMaxQ), maxL * ONE);
+            num = addq(num, mulq(w, outQ));
+            den = addq(den, w);
+        }
+    }
+    return den > 0 ? divq(num, den) : 0;
 }
 
 /**
@@ -157,6 +209,29 @@ function evalPid(b, e, step, dtSecQ) {
 }
 
 /**
+ * Evaluate a source block (const, step or ramp) at time tMs.
+ *
+ * @param {object} b compiled source block
+ * @param {number} tMs current time in ms
+ * @returns {number} Q16 output
+ */
+function evalSource(b, tMs) {
+    if (b.type === 'const') {
+        return b.value;
+    }
+    if (b.type === 'step') {
+        return tMs >= b.atMs ? b.to : b.from;
+    }
+    if (tMs <= b.atMs) {
+        return b.from;
+    }
+    if (b.durMs === 0 || tMs >= b.atMs + b.durMs) {
+        return b.to;
+    }
+    return addq(b.from, mulq(subq(b.to, b.from), ratioQ(tMs - b.atMs, b.durMs)));
+}
+
+/**
  * Evaluate one compiled block at step k.
  *
  * @param {object} b compiled block
@@ -168,25 +243,13 @@ function evalPid(b, e, step, dtSecQ) {
  * @returns {number} Q16 output
  */
 function evalBlock(b, tMs, step, dtSecQ, vals, inputs) {
+    if (b.type === 'const' || b.type === 'step' || b.type === 'ramp') {
+        return evalSource(b, tMs);
+    }
     const readIn = (port = 1) => {
         const src = inputs.get(b.id + '.' + port);
         return src !== undefined ? vals.get(src) : 0;
     };
-    if (b.type === 'const') {
-        return b.value;
-    }
-    if (b.type === 'step') {
-        return tMs >= b.atMs ? b.to : b.from;
-    }
-    if (b.type === 'ramp') {
-        if (tMs <= b.atMs) {
-            return b.from;
-        }
-        if (b.durMs === 0 || tMs >= b.atMs + b.durMs) {
-            return b.to;
-        }
-        return addq(b.from, mulq(subq(b.to, b.from), ratioQ(tMs - b.atMs, b.durMs)));
-    }
     if (b.type === 'sum') {
         let acc = 0;
         for (let p = 1; p <= b.signs.length; p++) {
@@ -212,6 +275,11 @@ function evalBlock(b, tMs, step, dtSecQ, vals, inputs) {
     }
     if (b.type === 'pid') {
         return evalPid(b, x, step, dtSecQ);
+    }
+    if (b.type === 'fuzzy') {
+        const de = step > 0 ? divq(subq(x, b.prevE), dtSecQ) : 0;
+        b.prevE = x;
+        return evalFuzzyPoint(b.eMax, b.deMax, b.uMax, b.size, b.rules, x, de);
     }
     if (b.type === 'sensor') {
         const dir = x >= b.prevX ? 'up' : 'down';
@@ -436,6 +504,30 @@ function computeMetrics(model, samples, dtSecQ) {
 }
 
 /**
+ * Quantize a Q16 value through an N-bit uniform A/D converter on [loQ, hiQ].
+ *
+ * @param {number} val Q16 input
+ * @param {number} bits ADC resolution (2..16, 0 = disabled)
+ * @param {number} loQ range min (Q16)
+ * @param {number} hiQ range max (Q16)
+ * @returns {number} quantized Q16 value
+ */
+function quantizeAdc(val, bits, loQ, hiQ) {
+    if (bits <= 0) {
+        return val;
+    }
+    const levels = (2 ** bits) - 1;
+    const clamped = clampq(val, loQ, hiQ);
+    const stepQ = divq(subq(hiQ, loQ), levels * ONE);
+    if (stepQ <= 0) {
+        return clamped;
+    }
+    const offset = subq(clamped, loQ);
+    const qIdx = Math.min(levels, Math.max(0, Math.trunc((offset + Math.trunc(stepQ / 2)) / stepQ)));
+    return addq(loQ, mulq(qIdx * ONE, stepQ));
+}
+
+/**
  * Run a deterministic Q16 simulation of a valid controllab-v1 model.
  *
  * @param {object} model valid controllab-v1 model
@@ -445,8 +537,15 @@ export function simulate(model) {
     const dtMs = model.meta.dtMs;
     const steps = Math.trunc(model.meta.durationMs / dtMs);
     const dtSecQ = ratioQ(dtMs, 1000);
+    const dig = model.meta.digital || null;
+    const sampleMs = dig ? dig.sampleMs : dtMs;
+    const dtCtrlQ = ratioQ(sampleMs, 1000);
+    const adcBits = dig && dig.adcBits ? dig.adcBits : 0;
+    const adcMin = dig && dig.adcMin !== undefined ? parseQ(dig.adcMin) : parseQ('0');
+    const adcMax = dig && dig.adcMax !== undefined ? parseQ(dig.adcMax) : parseQ('100');
+
     const order = topoOrder(model);
-    const compiled = new Map(model.blocks.map((b) => [b.id, compileBlock(b, dtSecQ)]));
+    const compiled = new Map(model.blocks.map((b) => [b.id, compileBlock(b, dtCtrlQ)]));
     const inputs = new Map();
     for (const link of model.links) {
         const fromId = endpoint(link[0]).id;
@@ -460,18 +559,24 @@ export function simulate(model) {
 
     const samples = [];
     const vals = new Map();
+    let heldU = 0;
+    let heldSp = 0;
+    let ctrlStep = 0;
     for (let k = 0; k <= steps; k++) {
         const tMs = k * dtMs;
         const y = plant.type === 'second_order' || plant.type === 'dc_position' ? plant.x2 : plant.x1;
-        vals.set(PLANT_ID, y);
-        for (const id of order) {
-            vals.set(id, evalBlock(compiled.get(id), tMs, k, dtSecQ, vals, inputs));
+        if (tMs % sampleMs === 0) {
+            vals.set(PLANT_ID, quantizeAdc(y, adcBits, adcMin, adcMax));
+            for (const id of order) {
+                vals.set(id, evalBlock(compiled.get(id), tMs, ctrlStep, dtCtrlQ, vals, inputs));
+            }
+            heldU = plantInSrc !== undefined ? vals.get(plantInSrc) : 0;
+            heldSp = spId !== null ? vals.get(spId) : 0;
+            ctrlStep++;
         }
-        const u = plantInSrc !== undefined ? vals.get(plantInSrc) : 0;
-        const sp = spId !== null ? vals.get(spId) : 0;
-        samples.push({tMs, sp, y, u});
+        samples.push({tMs, sp: heldSp, y, u: heldU});
         if (k < steps) {
-            stepPlant(plant, u, tMs);
+            stepPlant(plant, heldU, tMs);
         }
     }
     return {samples, metrics: computeMetrics(model, samples, dtSecQ)};

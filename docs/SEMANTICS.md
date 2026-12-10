@@ -133,6 +133,20 @@ Each check has `type`, optional `weight` (positive number, default `1`), and opt
   with internal speed state `x1` and shaft angle `x2 = integral(x1) dt`. Optional `kv` applies inner-loop tachogenerator
   velocity feedback `uEff = u - kv * x1` before armature saturation `uMax`. Output is `x2`.
 
+## Fuzzy logic and digital control (phase E)
+
+- `fuzzy` block (`eMax`, `deMax`, `uMax` positive Q16 strings; `size` = `3` or `5`; `rules` = array of `size * size`
+  integers in `[-L..L]` where `L = (size - 1) / 2`):
+  - Triangular membership functions equally spaced on `[-1, 1]` with half-width `W = 1 / L` (`mu_i(x) = max(0, 1 - |x - c_i| / W)`).
+  - Normalized error `eNorm = clamp(e / eMax, -1, 1)` and error rate `deNorm = clamp(de / deMax, -1, 1)` (`de = 0` at `k = 0`).
+  - Mamdani min firing strength `w = min(muE[i], muDE[j])`, weighted-average singleton defuzzification:
+    `u = sum(w * (rule / L) * uMax) / sum(w)` (`0` when `sum(w) == 0`).
+- `meta.digital` (optional object):
+  - `sampleMs` (int, multiple of `dtMs`, `dtMs..10000`): zero-order hold sampling period. Blocks are evaluated only when
+    `tMs % sampleMs === 0`; between samples, the plant input `u` is held constant while the continuous plant steps every `dtMs`.
+  - `adcBits` (optional int, `0` or `2..16`), `adcMin` / `adcMax` (optional Q16 strings, default `"0"` / `"100"`): quantizes
+    the sampled plant output `y` to `(1 << adcBits) - 1` uniform steps before feeding it to the blocks.
+
 ## Measuring transducers and Sensorbench (phase C)
 
 `sensor.kind` supports 10 transducers: `linear`, `pt100`, `ntc`, `thermocouple`, `potentiometer`, `encoder`, `tachogenerator`,

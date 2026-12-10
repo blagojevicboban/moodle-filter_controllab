@@ -34,6 +34,7 @@ const PREFIX = {
     saturation: 'lim',
     pid: 'pid',
     relay: 'rel',
+    fuzzy: 'fuz',
     sensor: 'pv',
 };
 

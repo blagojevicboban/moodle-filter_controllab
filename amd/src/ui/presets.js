@@ -428,6 +428,114 @@ export const PRESETS = [
             classification: {loop: 'closed', domain: 'analog', signal: 'continuous'},
         },
     },
+    {
+        id: 'p17_relay_limit_cycle',
+        group: 'advanced',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Relay controller limit cycle',
+                description: 'Two-position (relay) controller with hysteresis on a thermal process with dead time. ' +
+                    'Observe the sustained limit-cycle oscillation and compare it with PID control.',
+                dtMs: 20,
+                durationMs: 60000,
+            },
+            plant: {type: 'first_order_dead', gain: '1', tauMs: 8000, deadMs: 1200},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '50', atMs: 1000},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'rel', type: 'relay', low: '0', high: '100', on: '3', off: '-3'},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'rel', 'e(t)'],
+                ['rel', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'analog', signal: 'binary'},
+        },
+    },
+    {
+        id: 'p18_fuzzy_control',
+        group: 'advanced',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Fuzzy logic controller (3x3 rules)',
+                description: 'Fuzzy controller with triangular membership functions and weighted-average defuzzification. ' +
+                    'Click any cell in the rule table to edit the control surface and watch the step response update.',
+                dtMs: 20,
+                durationMs: 30000,
+            },
+            plant: {type: 'first_order_dead', gain: '1', tauMs: 4000, deadMs: 400},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '50', atMs: 500},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'fuz', type: 'fuzzy', eMax: '50', deMax: '20', uMax: '100', size: 3, rules: [-1, -1, 0, -1, 0, 1, 0, 1, 1]},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'fuz', 'e(t)'],
+                ['fuz', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'digital', signal: 'continuous'},
+        },
+    },
+    {
+        id: 'p19_digital_sampling',
+        group: 'advanced',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Digital control: sampling period and A/D bits',
+                description: 'Discrete-time PID control with zero-order hold (Ts) and A/D quantization. Increase Ts or ' +
+                    'lower A/D bits to observe staircase control and degraded stability.',
+                dtMs: 20,
+                durationMs: 20000,
+                digital: {sampleMs: 400, adcBits: 6, adcMin: '0', adcMax: '100'},
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 2500},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '50', atMs: 400},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '2', ti: '3', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            classification: {loop: 'closed', domain: 'digital', signal: 'discrete'},
+        },
+    },
+    {
+        id: 'p20_build_relay',
+        group: 'exercises',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Exercise: build a relay temperature controller',
+                description: 'Add a summing point, a relay controller and a measuring transducer, then wire a negative ' +
+                    'feedback loop to regulate the heater temperature around 50 C.',
+                dtMs: 20,
+                durationMs: 40000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 8000},
+            blocks: [
+                {id: 'sp', type: 'const', value: '50'},
+            ],
+            links: [],
+            constraints: {locked: ['sp', 'plant']},
+        },
+    },
 ];
 
 /**

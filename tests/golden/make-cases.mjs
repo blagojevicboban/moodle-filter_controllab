@@ -323,6 +323,39 @@ export function simCases() {
                 links: [['sp', 'sum.1'], ['plant', 'sum.2'], ['sum', 'reg'], ['reg', 'plant']],
             },
         },
+        // 3x3 Fuzzy logic controller on first-order + dead-time plant.
+        {
+            name: 'fuzzy_3x3',
+            model: {
+                schema: 'controllab-v1',
+                meta: {dtMs: 20, durationMs: 8000},
+                plant: {type: 'first_order_dead', gain: '1', tauMs: 2000, deadMs: 400},
+                blocks: [
+                    {id: 'sp', type: 'step', from: '0', to: '50', atMs: 200},
+                    {id: 'sum', type: 'sum', signs: '+-'},
+                    {id: 'fuz', type: 'fuzzy', eMax: '50', deMax: '20', uMax: '100', size: 3, rules: [-1, -1, 0, -1, 0, 1, 0, 1, 1]},
+                ],
+                links: [['sp', 'sum.1'], ['plant', 'sum.2'], ['sum', 'fuz'], ['fuz', 'plant']],
+            },
+        },
+        // Digital ZOH sampling (sampleMs = 400 ms) + 4-bit A/D quantization.
+        {
+            name: 'digital_zoh_adc',
+            model: {
+                schema: 'controllab-v1',
+                meta: {
+                    dtMs: 20, durationMs: 8000,
+                    digital: {sampleMs: 400, adcBits: 4, adcMin: '0', adcMax: '100'},
+                },
+                plant: {type: 'first_order', gain: '1', tauMs: 2000},
+                blocks: [
+                    {id: 'sp', type: 'step', from: '0', to: '50', atMs: 200},
+                    {id: 'sum', type: 'sum', signs: '+-'},
+                    {id: 'reg', type: 'pid', kp: '2', ti: '3', td: '0', limits: ['0', '100'], antiWindup: true},
+                ],
+                links: [['sp', 'sum.1'], ['plant', 'sum.2'], ['sum', 'reg'], ['reg', 'plant']],
+            },
+        },
     ];
     return models.map(({name, model}) => {
         const res = simulate(model);
