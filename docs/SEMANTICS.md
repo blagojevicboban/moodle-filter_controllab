@@ -160,6 +160,12 @@ Each check has `type`, optional `weight` (positive number, default `1`), and opt
   - Diagnostic rules (`wiring` check in `qtype_controllab`): detects `short_circuit`, `reversed_polarity`, `range_mismatch`,
     `missing_power`, and `open_loop`. Passes iff all required connections for `standard` are present with zero faults.
 
+## Lab report and fault-finding (phase G)
+
+- `report` (optional object): `{conclusion?: string}` (at most 4000 characters) storing the student's lab conclusion
+  alongside the model. Exported with the block-diagram SVG, oscilloscope SVG, parameters and Q16 metrics as a standalone
+  printable HTML report.
+
 ## Measuring transducers and Sensorbench (phase C)
 
 `sensor.kind` supports 10 transducers: `linear`, `pt100`, `ntc`, `thermocouple`, `potentiometer`, `encoder`, `tachogenerator`,

@@ -675,6 +675,124 @@ export const PRESETS = [
             constraints: {mode: 'wiring', locked: ['sp', 'pv', 'plant']},
         },
     },
+    {
+        id: 'p26_bug_positive_fb',
+        group: 'diagnostics',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Find the fault: wrong feedback sign',
+                description: 'The temperature runs away instead of stabilizing at 50 C. Inspect the summing point signs ' +
+                    'and fix the feedback polarity.',
+                dtMs: 20,
+                durationMs: 30000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 5000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '50', atMs: 500},
+                {id: 'sum', type: 'sum', signs: '++'},
+                {id: 'reg', type: 'pid', kp: '2', ti: '5', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            constraints: {locked: ['sp', 'reg', 'pv', 'plant']},
+        },
+    },
+    {
+        id: 'p27_bug_missing_i',
+        group: 'diagnostics',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Find the fault: missing integral action',
+                description: 'The system is stable but never reaches the 50 C setpoint (large steady-state error). ' +
+                    'Enable integral action in the PID controller to eliminate the offset.',
+                dtMs: 20,
+                durationMs: 40000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 6000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '50', atMs: 500},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '1.5', ti: '0', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            constraints: {locked: ['sp', 'sum', 'pv', 'plant']},
+        },
+    },
+    {
+        id: 'p28_bug_saturated',
+        group: 'diagnostics',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Find the fault: saturated actuator',
+                description: 'The setpoint is 60, yet the output stalls at 25. Inspect the actuator limiter block and ' +
+                    'raise its upper limit so the actuator can reach the setpoint.',
+                dtMs: 20,
+                durationMs: 40000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 5000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '60', atMs: 500},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '2', ti: '4', td: '0'},
+                {id: 'act', type: 'saturation', lo: '0', hi: '25'},
+                {id: 'pv', type: 'sensor', kind: 'linear'},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'act', 'u1(t)'],
+                ['act', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            constraints: {locked: ['sp', 'sum', 'reg', 'pv', 'plant']},
+        },
+    },
+    {
+        id: 'p29_bug_sensor_offset',
+        group: 'diagnostics',
+        program: {
+            schema: 'controllab-v1',
+            meta: {
+                title: 'Find the fault: faulty sensor in closed loop',
+                description: 'The loop settles at 35 instead of 50 even with integral action active. Use the Sensorbench ' +
+                    'to diagnose the zero offset fault and replace the sensor.',
+                dtMs: 20,
+                durationMs: 30000,
+            },
+            plant: {type: 'first_order', gain: '1', tauMs: 4000},
+            blocks: [
+                {id: 'sp', type: 'step', from: '0', to: '50', atMs: 500},
+                {id: 'sum', type: 'sum', signs: '+-'},
+                {id: 'reg', type: 'pid', kp: '2', ti: '4', td: '0', limits: ['0', '100'], antiWindup: true},
+                {id: 'pv', type: 'sensor', kind: 'linear', fault: {type: 'offset', value: '15'}},
+            ],
+            links: [
+                ['sp', 'sum.1', 'w(t)'],
+                ['pv', 'sum.2', 'ym(t)'],
+                ['sum', 'reg', 'e(t)'],
+                ['reg', 'plant', 'u(t)'],
+                ['plant', 'pv', 'y(t)'],
+            ],
+            constraints: {hideFault: true, locked: ['sp', 'sum', 'reg', 'plant']},
+        },
+    },
 ];
 
 /**

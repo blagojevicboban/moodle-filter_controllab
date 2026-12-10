@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 - 2026-12-10 (alpha, phase G)
+- Four fault-finding exercises (`p26_bug_positive_fb`, `p27_bug_missing_i`, `p28_bug_saturated`, `p29_bug_sensor_offset`)
+  covering reversed feedback polarity, missing integral action, saturated actuator and offset sensor fault.
+- Lab exercise report builder (`ui/report.js`): student conclusion field (`model.report.conclusion`), standalone printable
+  HTML export with embedded diagram and oscilloscope SVGs, and plain-text summary copy.
+- Teacher broadcast and class live board (`ui/classlive.js`) using `BroadcastChannel` for live classroom demos and student
+  result comparison, plus EN/SR strings.
+
 ## 0.7.0 - 2026-12-10 (alpha, phase F)
 - Six interactive SVG process scenes (`meta.scene`: `boiler`, `tank`, `flow`, `pressure`, `humidity`, `lighting`) in
   `ui/scene.js`, driven strictly by the precomputed Q16 simulation trace with load-disturbance indicators.

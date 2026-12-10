@@ -25,6 +25,7 @@
 import Templates from 'core/templates';
 import {analyzeTopology, describe, validate} from '../engine/model';
 import {simulate} from '../engine/sim';
+import {ClassLive} from './classlive';
 import {draw, layout} from './diagram';
 import {renderDigitalPanel, renderFuzzyPanel} from './fuzzyui';
 import {History} from './history';
@@ -34,6 +35,7 @@ import {
     removeBlock, removeLink, setClassification, setLinkLabel, updateBlockParam,
 } from './modelops';
 import {findPreset, PRESETS} from './presets';
+import {renderReportPanel} from './report';
 import {renderScene} from './scene';
 import {drawScope} from './scope';
 import {renderSensorbench} from './sensorbench';
@@ -96,6 +98,13 @@ export class Workspace {
         this.benchDir = 'up';
         this.wiringTerm = null;
         this.stopScene = null;
+        this.showReport = false;
+        this.showClassLive = false;
+        this.classLive = new ClassLive({
+            getProgram: () => this.program,
+            loadProgram: (prog) => this.load(prog),
+            onStatus: (msg) => this.setStatus(msg),
+        });
         this.history = new History();
         this.changeCallback = null;
         this.ready = this.render();
@@ -152,6 +161,14 @@ export class Workspace {
         this.root.querySelector('[data-action="undo"]')?.addEventListener('click', () => this.undo());
         this.root.querySelector('[data-action="redo"]')?.addEventListener('click', () => this.redo());
         this.root.querySelector('[data-action="autolayout"]')?.addEventListener('click', () => this.autoLayout());
+        this.root.querySelector('[data-action="toggle-report"]')?.addEventListener('click', () => {
+            this.showReport = !this.showReport;
+            this.refreshPedagogy();
+        });
+        this.root.querySelector('[data-action="toggle-classlive"]')?.addEventListener('click', () => {
+            this.showClassLive = !this.showClassLive;
+            this.refreshPedagogy();
+        });
         this.root.querySelector('[data-action="show-control"]')?.addEventListener('change', (ev) => {
             this.showControl = Boolean(ev.target.checked);
             this.refreshScope();
@@ -311,6 +328,42 @@ export class Workspace {
         this.refreshSensorbench();
         this.refreshWiring();
         this.refreshScope();
+        this.refreshPedagogy();
+    }
+
+    /**
+     * Render optional Lab Report and Class Live drawers when toggled open.
+     */
+    refreshPedagogy() {
+        const repEl = this.root.querySelector('[data-region="report"]');
+        if (repEl) {
+            repEl.classList.toggle('d-none', !this.showReport || !this.program);
+            if (this.showReport && this.program) {
+                renderReportPanel(repEl, this.program, this.effectiveMode === 'readonly', {
+                    onConclusionChange: (text) => {
+                        const next = cloneModel(this.program);
+                        if (text.trim() === '') {
+                            delete next.report;
+                        } else {
+                            next.report = {conclusion: text};
+                        }
+                        if (validate(next) === null) {
+                            this.commit(next);
+                        }
+                    },
+                    getDiagramSvg: () => this.root.querySelector('[data-region="diagram"] svg')?.outerHTML || '',
+                    getScopeSvg: () => this.root.querySelector('[data-region="scope-chart"] svg')?.outerHTML || '',
+                    onStatus: (msg) => this.setStatus(msg),
+                });
+            }
+        }
+        const liveEl = this.root.querySelector('[data-region="classlive"]');
+        if (liveEl) {
+            liveEl.classList.toggle('d-none', !this.showClassLive);
+            if (this.showClassLive) {
+                this.classLive.render(liveEl);
+            }
+        }
     }
 
     /**

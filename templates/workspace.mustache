@@ -65,6 +65,12 @@
                 {{#str}} autolayout, filter_controllab {{/str}}
             </button>
         </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-report">
+            {{#str}} report_btn, filter_controllab {{/str}}
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-classlive">
+            {{#str}} classlive_btn, filter_controllab {{/str}}
+        </button>
         <span class="badge badge-info bg-info text-dark controllab-topology d-none" data-region="topology"></span>
     </div>
 
@@ -105,6 +111,9 @@
         <div class="controllab-scope-chart" data-region="scope-chart"></div>
         <div class="controllab-scope-metrics" data-region="scope-metrics"></div>
     </div>
+
+    <div class="controllab-report d-none" data-region="report"></div>
+    <div class="controllab-classlive d-none" data-region="classlive"></div>
 
     <div class="controllab-classify{{^canClassify}} d-none{{/canClassify}}" data-region="classification">
         <span class="controllab-classify-title">{{#str}} classification, filter_controllab {{/str}}</span>

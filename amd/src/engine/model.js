@@ -577,7 +577,23 @@ function badWiring(w) {
 }
 
 /**
- * Check optional classification, constraints, sensorbench and wiring sections.
+ * Check optional lab report section.
+ *
+ * @param {*} rep model.report
+ * @returns {(string|null)}
+ */
+function badReport(rep) {
+    if (!rep || typeof rep !== 'object' || Array.isArray(rep)) {
+        return 'report';
+    }
+    if (rep.conclusion !== undefined && (typeof rep.conclusion !== 'string' || rep.conclusion.length > 4000)) {
+        return 'report conclusion';
+    }
+    return null;
+}
+
+/**
+ * Check optional classification, constraints, sensorbench, wiring and report sections.
  *
  * @param {object} model parsed JSON
  * @returns {(string|null)}
@@ -594,19 +610,21 @@ function badExtras(model) {
             }
         }
     }
-    if (model.constraints !== undefined) {
-        const cErr = badConstraints(model.constraints);
-        if (cErr !== null) {
-            return cErr;
+    const checks = [
+        [model.constraints, badConstraints],
+        [model.sensorbench, badSensorbench],
+        [model.wiring, badWiring],
+        [model.report, badReport],
+    ];
+    for (const [val, fn] of checks) {
+        if (val !== undefined) {
+            const err = fn(val);
+            if (err !== null) {
+                return err;
+            }
         }
     }
-    if (model.sensorbench !== undefined) {
-        const sErr = badSensorbench(model.sensorbench);
-        if (sErr !== null) {
-            return sErr;
-        }
-    }
-    return model.wiring !== undefined ? badWiring(model.wiring) : null;
+    return null;
 }
 
 /**

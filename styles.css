@@ -729,3 +729,32 @@
     padding: 0.4rem 0.65rem;
     font-size: 0.85rem;
 }
+
+.controllab-report,
+.controllab-classlive {
+    border: 1px solid #ced4da;
+    background: #f8f9fa;
+    border-radius: 0.35rem;
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.controllab-report-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0.4rem 0;
+    font-size: 0.85rem;
+}
+
+.controllab-report-actions,
+.controllab-classlive-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.controllab-classlive-name {
+    width: 10rem;
+}
