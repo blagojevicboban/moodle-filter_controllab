@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 - 2026-12-20
+
+- Faster pages on the whole site: the internal modules are no longer part of the JavaScript that Moodle loads on every page (first.js). They are loaded only on pages that use the plugin.
+
 ## 1.0.0 - 2026-12-10 (stable)
 - First stable release (`MATURITY_STABLE`) for Moodle 4.5 to 5.3: 29 built-in exercises across block diagrams, PID control,
   10 measuring transducers and Sensorbench, DC motor speed/position servos, relay and 3x3/5x5 fuzzy controllers, digital

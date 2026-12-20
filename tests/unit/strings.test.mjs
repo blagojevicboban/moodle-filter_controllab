@@ -24,7 +24,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {STR} from '../../amd/src/ui/strings.js';
+import {STR} from '../../amd/src/ui/strings-lazy.js';
 
 const lang = (code) => {
     const text = fs.readFileSync(fileURLToPath(new URL('../../lang/' + code + '/filter_controllab.php', import.meta.url)), 'utf8');

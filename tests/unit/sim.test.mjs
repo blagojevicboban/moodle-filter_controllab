@@ -25,10 +25,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {ONE, parseQ} from '../../amd/src/engine/fixed.js';
+import {ONE, parseQ} from '../../amd/src/engine/fixed-lazy.js';
 import {downsample, simulate} from '../../amd/src/engine/sim.js';
-import {findPreset, PRESETS} from '../../amd/src/ui/presets.js';
-import {buildScopeGeometry} from '../../amd/src/ui/scope.js';
+import {findPreset, PRESETS} from '../../amd/src/ui/presets-lazy.js';
+import {buildScopeGeometry} from '../../amd/src/ui/scope-lazy.js';
 import {simCases} from '../golden/make-cases.mjs';
 
 test('first-order open-loop step response approaches gain * step with zero overshoot', () => {

@@ -26,7 +26,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {fixedCases, modelCases} from '../golden/make-cases.mjs';
-import {SAT} from '../../amd/src/engine/fixed.js';
+import {SAT} from '../../amd/src/engine/fixed-lazy.js';
 
 const read = (name) => JSON.parse(fs.readFileSync(fileURLToPath(new URL('../golden/' + name, import.meta.url)), 'utf8'));
 const clip = (n) => (n > BigInt(SAT) ? SAT : (n < -BigInt(SAT) ? -SAT : Number(n)));

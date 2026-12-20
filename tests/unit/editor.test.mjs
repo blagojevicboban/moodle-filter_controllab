@@ -24,13 +24,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {analyzeTopology} from '../../amd/src/engine/model.js';
-import {layout} from '../../amd/src/ui/diagram.js';
-import {History} from '../../amd/src/ui/history.js';
+import {layout} from '../../amd/src/ui/diagram-lazy.js';
+import {History} from '../../amd/src/ui/history-lazy.js';
 import {
     addBlock, clearLayout, connectPorts, moveBlock, removeBlock,
     removeLink, setClassification, setLinkLabel, updateBlockParam,
-} from '../../amd/src/ui/modelops.js';
-import {findPreset, PRESETS} from '../../amd/src/ui/presets.js';
+} from '../../amd/src/ui/modelops-lazy.js';
+import {findPreset, PRESETS} from '../../amd/src/ui/presets-lazy.js';
 
 const openBase = () => JSON.parse(JSON.stringify(findPreset('p01_open_loop').program));
 

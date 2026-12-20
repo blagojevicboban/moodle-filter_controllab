@@ -23,8 +23,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validate, describe, endpoint} from '../../amd/src/engine/model.js';
-import {PRESETS} from '../../amd/src/ui/presets.js';
-import {STR} from '../../amd/src/ui/strings.js';
+import {PRESETS} from '../../amd/src/ui/presets-lazy.js';
+import {STR} from '../../amd/src/ui/strings-lazy.js';
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const base = () => copy(PRESETS.find((p) => p.id === 'p02_closed_p').program);

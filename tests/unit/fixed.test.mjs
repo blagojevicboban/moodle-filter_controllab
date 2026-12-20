@@ -22,7 +22,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ONE, SAT, parseQ, formatQ, addq, subq, mulq, divq, clampq, sat} from '../../amd/src/engine/fixed.js';
+import {ONE, SAT, parseQ, formatQ, addq, subq, mulq, divq, clampq, sat} from '../../amd/src/engine/fixed-lazy.js';
 
 test('parseQ reads decimal text and truncates toward zero', () => {
     assert.equal(parseQ('1'), ONE);

@@ -24,9 +24,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {addq, clampq, divq, mulq, ONE, parseQ, ratioQ, SAT, subq} from './fixed';
+import {addq, clampq, divq, mulq, ONE, parseQ, ratioQ, SAT, subq} from './fixed-lazy';
 import {BLOCKS, endpoint, PLANT_ID} from './model';
-import {evalSensor} from './sensors';
+import {evalSensor} from './sensors-lazy';
 
 /**
  * Deterministic topological order of model.blocks (breaking loops at PLANT_ID; ties follow model.blocks order).

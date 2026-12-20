@@ -25,8 +25,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {formatQ, parseQ} from '../../amd/src/engine/fixed.js';
-import {evalIdeal, evalSensor, SENSOR_CATALOG} from '../../amd/src/engine/sensors.js';
+import {formatQ, parseQ} from '../../amd/src/engine/fixed-lazy.js';
+import {evalIdeal, evalSensor, SENSOR_CATALOG} from '../../amd/src/engine/sensors-lazy.js';
 import {sensorCases} from '../golden/make-cases.mjs';
 
 test('Pt100, NTC, pressure and flow transducers match physical characteristics', () => {

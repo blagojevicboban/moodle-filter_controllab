@@ -25,23 +25,23 @@
 import Templates from 'core/templates';
 import {analyzeTopology, describe, validate} from '../engine/model';
 import {simulate} from '../engine/sim';
-import {ClassLive} from './classlive';
-import {draw, layout} from './diagram';
-import {renderDigitalPanel, renderFuzzyPanel} from './fuzzyui';
-import {History} from './history';
-import {renderInspector} from './inspector';
+import {ClassLive} from './classlive-lazy';
+import {draw, layout} from './diagram-lazy';
+import {renderDigitalPanel, renderFuzzyPanel} from './fuzzyui-lazy';
+import {History} from './history-lazy';
+import {renderInspector} from './inspector-lazy';
 import {
     addBlock, clearLayout, cloneModel, connectPorts, moveBlock,
     removeBlock, removeLink, setClassification, setLinkLabel, updateBlockParam,
-} from './modelops';
-import {findPreset, PRESETS} from './presets';
-import {renderReportPanel} from './report';
-import {renderScene} from './scene';
-import {drawScope} from './scope';
-import {renderSensorbench} from './sensorbench';
-import {t} from './strings';
-import {renderTuner} from './tuner';
-import {renderWiringPanel} from './wiring';
+} from './modelops-lazy';
+import {findPreset, PRESETS} from './presets-lazy';
+import {renderReportPanel} from './report-lazy';
+import {renderScene} from './scene-lazy';
+import {drawScope} from './scope-lazy';
+import {renderSensorbench} from './sensorbench-lazy';
+import {t} from './strings-lazy';
+import {renderTuner} from './tuner-lazy';
+import {renderWiringPanel} from './wiring-lazy';
 
 const PALETTE_TYPES = ['step', 'ramp', 'const', 'sum', 'gain', 'saturation', 'sensor', 'pid', 'relay', 'fuzzy'];
 const MOVE_STEP = 20;

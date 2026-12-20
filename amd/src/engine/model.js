@@ -25,8 +25,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {parseQ} from './fixed';
-import {FAULT_TYPES, SENSOR_CATALOG} from './sensors';
+import {parseQ} from './fixed-lazy';
+import {FAULT_TYPES, SENSOR_CATALOG} from './sensors-lazy';
 
 export const SCHEMA = 'controllab-v1';
 export const PLANT_ID = 'plant';

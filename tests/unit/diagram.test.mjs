@@ -22,8 +22,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {layout, NODE_W, NODE_H} from '../../amd/src/ui/diagram.js';
-import {PRESETS} from '../../amd/src/ui/presets.js';
+import {layout, NODE_W, NODE_H} from '../../amd/src/ui/diagram-lazy.js';
+import {PRESETS} from '../../amd/src/ui/presets-lazy.js';
 
 const find = (lay, id) => lay.nodes.find((n) => n.id === id);
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
