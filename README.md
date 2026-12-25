@@ -1,5 +1,7 @@
 # moodle-filter_controllab
 
+**Website:** [ControlLab on CodeLab Edu](https://codelabedu.com/control-systems-pid-lab-moodle) · [playground](https://codelabedu.com/play-controllab) · [free question packs](https://codelabedu.com/packs)
+
 ControlLab is a control systems simulator for Moodle: block diagrams of open and closed loops, processes, P / PI / PD / PID and
 relay controllers, transducers, servo systems and auto-graded questions. This is the filter, the core of the ControlLab family
 (`filter_controllab`, `tiny_controllab`, `qtype_controllab`). It follows the subject "Control systems in mechatronics" of the
