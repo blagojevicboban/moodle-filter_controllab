@@ -128,7 +128,8 @@ export class ClassLive {
                     },
                 }])[0];
             } catch (e) {
-                // Fall through to local channel.
+                this.hooks.onStatus(e.message || String(e), true);
+                return;
             }
         }
         if (this.channel) {
@@ -156,7 +157,8 @@ export class ClassLive {
                     },
                 }])[0];
             } catch (e) {
-                // Fall through to local board.
+                this.hooks.onStatus(e.message || String(e), true);
+                return;
             }
         }
         this.addEntry(this.senderName, prog);

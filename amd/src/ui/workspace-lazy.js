@@ -157,11 +157,9 @@ export class Workspace {
         }
         if (saved === 'dark' || saved === 'light') {
             this.theme = saved;
-        } else if (
-            document.documentElement?.dataset?.bsTheme === 'dark' ||
-            window.matchMedia?.('(prefers-color-scheme: dark)').matches
-        ) {
-            this.theme = 'dark';
+        } else {
+            const system = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            this.theme = (document.documentElement?.dataset?.bsTheme || system) === 'dark' ? 'dark' : 'light';
         }
         this.applyTheme();
     }
@@ -555,7 +553,7 @@ export class Workspace {
                         this.classLive = new ClassLive({
                             getProgram: () => this.program,
                             loadProgram: (prog) => this.load(prog),
-                            onStatus: (msg) => this.setStatus(msg),
+                            onStatus: (msg, isError) => this.setStatus(msg, isError),
                             work: this.options.work || null,
                             workKey: this.options.workKey || 'default',
                         });

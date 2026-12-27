@@ -28,6 +28,7 @@ import {fileURLToPath} from 'node:url';
 import {ONE, parseQ} from '../../amd/src/engine/fixed-lazy.js';
 import {downsample, simulate} from '../../amd/src/engine/sim-lazy.js';
 import {identifyFirstOrder} from '../../amd/src/ui/ident-lazy.js';
+import {toIsaPatch} from '../../amd/src/ui/tuner-lazy.js';
 import {findPreset, PRESETS} from '../../amd/src/ui/presets-lazy.js';
 import {buildScopeGeometry} from '../../amd/src/ui/scope-lazy.js';
 import {simCases} from '../golden/make-cases.mjs';
@@ -87,4 +88,25 @@ test('identifyFirstOrder estimates K, tau and dead time from a first_order_dead 
     assert.ok(Math.abs(id.gain - 2) < 0.05, `gain=${id.gain}`);
     assert.ok(Math.abs(id.deadMs - 500) <= 100, `deadMs=${id.deadMs}`);
     assert.ok(Math.abs(id.tauMs - 2000) <= 150, `tauMs=${id.tauMs}`);
+});
+
+test('identifyFirstOrder finds no dead time in a plain first-order process', () => {
+    const model = {
+        schema: 'controllab-v1',
+        meta: {dtMs: 10, durationMs: 40000},
+        plant: {type: 'first_order', gain: '3', tauMs: 5000},
+        blocks: [{id: 'sp', type: 'step', from: '0', to: '10', atMs: 1000}],
+        links: [['sp', 'plant']],
+    };
+    const id = identifyFirstOrder(simulate(model).samples, model.blocks[0]);
+    assert.equal(id.deadMs, 0);
+    assert.ok(Math.abs(id.tauMs - 5000) <= 50, `tauMs=${id.tauMs}`);
+});
+
+test('the parallel form of the tuner keeps Ki and Kd when Kp changes', () => {
+    const pid = {kp: '2', ti: '4', td: '0.5'};
+    assert.deepEqual(toIsaPatch('kp', 4, pid, true), {kp: '4', ti: '8', td: '0.25'});
+    assert.deepEqual(toIsaPatch('kp', 4, pid, false), {kp: '4'});
+    assert.deepEqual(toIsaPatch('td', 0.125, pid, false), {td: '0.125'});
+    assert.deepEqual(toIsaPatch('ki', 3, {kp: '1'}, true), {ti: '0.3333'});
 });

@@ -66,7 +66,7 @@ export const STR = {
     classlive_name: 'Participant',
     classlive_received: 'Loaded model from teacher broadcast.',
     classlive_refresh: 'Refresh class',
-    classlive_sent: 'Model broadcast to listening tabs.',
+    classlive_sent: 'Model sent to the class.',
     classlive_submit: 'Submit to board',
     classlive_submitted: 'Submitted to class board.',
     classlive_title: 'Class live board',

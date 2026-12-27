@@ -56,18 +56,16 @@ export function identifyFirstOrder(samples, stepBlock = null) {
     const thresh2 = 0.02 * Math.abs(dy);
     const thresh63 = 0.632 * Math.abs(dy);
 
-    let tDead = atMs;
-    const firstMove = post.find((s) => Math.abs((s.y / ONE) - y0) >= thresh2);
-    if (firstMove) {
-        tDead = firstMove.tMs;
-    }
-    const deadMs = Math.max(0, tDead - atMs);
-
-    const hit63 = post.find((s) => s.tMs >= tDead && Math.abs((s.y / ONE) - y0) >= thresh63);
-    if (!hit63) {
+    const hit2 = post.find((s) => Math.abs((s.y / ONE) - y0) >= thresh2);
+    const hit63 = post.find((s) => Math.abs((s.y / ONE) - y0) >= thresh63);
+    if (!hit2 || !hit63) {
         return null;
     }
-    const tauMs = Math.max(0, hit63.tMs - tDead);
+    // Between 2% and 63.2% a first-order process needs 0.98 tau; it reaches 2% only 0.0202 tau after the dead time.
+    const tauMs = Math.round((hit63.tMs - hit2.tMs) / 0.98);
+    const dead = hit2.tMs - atMs - 0.0202 * tauMs;
+    const sampleMs = samples[1].tMs - samples[0].tMs;
+    const deadMs = dead > sampleMs ? Math.round(dead) : 0;
     const gain = dy / du;
     return {gain, tauMs, deadMs};
 }

@@ -36,6 +36,9 @@ const PARALLEL_SLIDERS = [
     {key: 'kd', label: 'Kd (s)', min: 0, max: 20, step: 0.1, digits: 2},
 ];
 
+/** Decimal places kept in the model (the sliders show fewer). */
+const MODEL_DIGITS = 4;
+
 /**
  * Format a numeric value into a clean Q16-compatible decimal string.
  *
@@ -81,29 +84,38 @@ function readParam(key, pid) {
 /**
  * Convert a changed value in ISA or Parallel form back into an ISA patch ({kp|ti|td}).
  *
+ * In the parallel form the gains are independent, so a new Kp keeps Ki and Kd.
+ *
  * @param {string} key parameter key
  * @param {number} val new non-negative value
  * @param {object} pid current PID block
- * @param {number} digits rounding precision
+ * @param {boolean} parallel is the parallel form shown?
  * @returns {object}
  */
-function toIsaPatch(key, val, pid, digits) {
+export function toIsaPatch(key, val, pid, parallel) {
     const safe = Number.isFinite(val) && val >= 0 ? val : 0;
-    if (key === 'kp' || key === 'ti' || key === 'td') {
-        return {[key]: fmtVal(safe, digits)};
-    }
     const kp = Number(pid.kp) || 0;
+    if (key === 'kp' && parallel && safe > 0 && kp > 0) {
+        return {
+            kp: fmtVal(safe, MODEL_DIGITS),
+            ti: fmtVal((Number(pid.ti) || 0) * safe / kp, MODEL_DIGITS),
+            td: fmtVal((Number(pid.td) || 0) * kp / safe, MODEL_DIGITS),
+        };
+    }
+    if (key === 'kp' || key === 'ti' || key === 'td') {
+        return {[key]: fmtVal(safe, MODEL_DIGITS)};
+    }
     if (key === 'ki') {
         if (safe <= 0 || kp <= 0) {
             return {ti: '0'};
         }
-        return {ti: fmtVal(kp / safe, 2)};
+        return {ti: fmtVal(kp / safe, MODEL_DIGITS)};
     }
     if (key === 'kd') {
         if (safe <= 0 || kp <= 0) {
             return {td: '0'};
         }
-        return {td: fmtVal(safe / kp, 2)};
+        return {td: fmtVal(safe / kp, MODEL_DIGITS)};
     }
     return {};
 }
@@ -114,9 +126,10 @@ function toIsaPatch(key, val, pid, digits) {
  * @param {object} spec slider spec
  * @param {object} pid PID block
  * @param {object} actions {onLive, onCommit}
+ * @param {boolean} parallel is the parallel form shown?
  * @returns {HTMLDivElement}
  */
-function sliderRow(spec, pid, actions) {
+function sliderRow(spec, pid, actions, parallel) {
     const row = document.createElement('div');
     row.className = 'controllab-tuner-row';
     const name = document.createElement('span');
@@ -140,19 +153,19 @@ function sliderRow(spec, pid, actions) {
     num.className = 'form-control form-control-sm controllab-tuner-num';
     num.min = '0';
     num.step = 'any';
-    num.value = fmtVal(current, spec.digits);
+    num.value = fmtVal(current, spec.digits + 1);
     num.dataset.tuneNum = spec.key;
     num.setAttribute('aria-label', spec.label);
 
     slider.addEventListener('input', () => {
         const val = Number(slider.value);
         num.value = fmtVal(val, spec.digits);
-        actions.onLive(pid.id, toIsaPatch(spec.key, val, pid, spec.digits));
+        actions.onLive(pid.id, toIsaPatch(spec.key, val, pid, parallel));
     });
     slider.addEventListener('change', () => {
         const val = Number(slider.value);
         num.value = fmtVal(val, spec.digits);
-        actions.onCommit(pid.id, toIsaPatch(spec.key, val, pid, spec.digits));
+        actions.onCommit(pid.id, toIsaPatch(spec.key, val, pid, parallel));
     });
     num.addEventListener('change', () => {
         const parsed = parseFloat(String(num.value).replace(',', '.'));
@@ -161,8 +174,7 @@ function sliderRow(spec, pid, actions) {
             slider.max = String(Math.ceil(val * 1.5));
         }
         slider.value = String(val);
-        num.value = fmtVal(val, spec.digits);
-        actions.onCommit(pid.id, toIsaPatch(spec.key, val, pid, spec.digits));
+        actions.onCommit(pid.id, toIsaPatch(spec.key, val, pid, parallel));
     });
 
     row.append(name, slider, num);
@@ -255,7 +267,7 @@ export function renderTuner(container, model, editable, actions) {
     const sliders = document.createElement('div');
     sliders.className = 'controllab-tuner-sliders';
     const specs = form === 'parallel' ? PARALLEL_SLIDERS : ISA_SLIDERS;
-    specs.forEach((spec) => sliders.appendChild(sliderRow(spec, pid, actions)));
+    specs.forEach((spec) => sliders.appendChild(sliderRow(spec, pid, actions, form === 'parallel')));
 
     container.replaceChildren(header, sliders);
     container.classList.remove('d-none');
