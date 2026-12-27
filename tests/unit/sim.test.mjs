@@ -26,7 +26,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {ONE, parseQ} from '../../amd/src/engine/fixed-lazy.js';
-import {downsample, simulate} from '../../amd/src/engine/sim.js';
+import {downsample, simulate} from '../../amd/src/engine/sim-lazy.js';
+import {identifyFirstOrder} from '../../amd/src/ui/ident-lazy.js';
 import {findPreset, PRESETS} from '../../amd/src/ui/presets-lazy.js';
 import {buildScopeGeometry} from '../../amd/src/ui/scope-lazy.js';
 import {simCases} from '../golden/make-cases.mjs';
@@ -69,4 +70,21 @@ test('downsample preserves first and last sample and respects maxPoints', () => 
 test('sim-cases.json is current', () => {
     const saved = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../golden/sim-cases.json', import.meta.url)), 'utf8'));
     assert.deepEqual(saved, simCases());
+});
+
+
+test('identifyFirstOrder estimates K, tau and dead time from a first_order_dead step response', () => {
+    const model = {
+        schema: 'controllab-v1',
+        meta: {dtMs: 10, durationMs: 20000},
+        plant: {type: 'first_order_dead', gain: '2', tauMs: 2000, deadMs: 500},
+        blocks: [{id: 'sp', type: 'step', from: '0', to: '10', atMs: 1000}],
+        links: [['sp', 'plant']],
+    };
+    const res = simulate(model);
+    const id = identifyFirstOrder(res.samples, model.blocks[0]);
+    assert.ok(id);
+    assert.ok(Math.abs(id.gain - 2) < 0.05, `gain=${id.gain}`);
+    assert.ok(Math.abs(id.deadMs - 500) <= 100, `deadMs=${id.deadMs}`);
+    assert.ok(Math.abs(id.tauMs - 2000) <= 150, `tauMs=${id.tauMs}`);
 });

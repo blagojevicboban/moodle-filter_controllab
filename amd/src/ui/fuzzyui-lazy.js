@@ -23,7 +23,7 @@
  */
 
 import {parseQ} from '../engine/fixed-lazy';
-import {evalFuzzyPoint} from '../engine/sim';
+import {evalFuzzyPoint} from '../engine/sim-lazy';
 import {isLocked} from './modelops-lazy';
 import {t} from './strings-lazy';
 

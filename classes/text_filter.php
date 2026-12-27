@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * ControlLab programmable logic controller simulator filter.
+ * ControlLab control systems simulator filter.
  *
  * @package    filter_controllab
  * @copyright  2026 Boban Blagojević
@@ -32,6 +32,9 @@ namespace filter_controllab;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class text_filter extends \core_filters\text_filter {
+    /** @var \WeakMap|null Tracks pages where the viewer AMD init has already been queued. */
+    private static ?\WeakMap $loadedpages = null;
+
     /**
      * Load the ControlLab viewer AMD module when the text contains an embedded program.
      *
@@ -44,7 +47,27 @@ class text_filter extends \core_filters\text_filter {
         if (!is_string($text) || strpos($text, 'data-controllab') === false) {
             return $text;
         }
-        $PAGE->requires->js_call_amd('filter_controllab/viewer', 'init');
+        if (self::$loadedpages === null) {
+            self::$loadedpages = new \WeakMap();
+        }
+        if (!isset(self::$loadedpages[$PAGE])) {
+            self::$loadedpages[$PAGE] = true;
+            $context = $PAGE->context;
+            $work = [
+                'contextid' => $context->id,
+                'share' => false,
+                'view' => false,
+                'broadcast' => false,
+                'follow' => false,
+            ];
+            if (isloggedin() && !isguestuser() && $context->get_course_context(false)) {
+                $work['share'] = has_capability('filter/controllab:sharework', $context);
+                $work['view'] = has_capability('filter/controllab:viewclasswork', $context);
+                $work['broadcast'] = has_capability('filter/controllab:broadcast', $context);
+                $work['follow'] = !$work['broadcast'];
+            }
+            $PAGE->requires->js_call_amd('filter_controllab/viewer', 'init', [$work]);
+        }
         return $text;
     }
 }

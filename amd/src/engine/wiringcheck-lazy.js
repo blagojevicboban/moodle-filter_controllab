@@ -19,7 +19,7 @@
  * Verifies polarity, power supply, range setting (4-20 mA vs 0-10 V) and signal path continuity.
  * The PHP twin lives in qtype_controllab\local\verifier.
  *
- * @module     filter_controllab/engine/wiringcheck
+ * @module     filter_controllab/engine/wiringcheck-lazy
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

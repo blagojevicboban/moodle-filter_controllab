@@ -17,31 +17,24 @@
  * The ControlLab workspace: exercise menu, block diagram editor (palette, ports, routed wires, undo/redo, keyboard
  * and touch support), technical documentation, system classification panel and block table.
  *
- * @module     filter_controllab/ui/workspace
+ * @module     filter_controllab/ui/workspace-lazy
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 import Templates from 'core/templates';
-import {analyzeTopology, describe, validate} from '../engine/model';
-import {simulate} from '../engine/sim';
-import {ClassLive} from './classlive-lazy';
+import {analyzeTopology, describe, validate} from '../engine/model-lazy';
+import {simulate} from '../engine/sim-lazy';
 import {draw, layout} from './diagram-lazy';
-import {renderDigitalPanel, renderFuzzyPanel} from './fuzzyui-lazy';
 import {History} from './history-lazy';
 import {renderInspector} from './inspector-lazy';
 import {
     addBlock, clearLayout, cloneModel, connectPorts, moveBlock,
     removeBlock, removeLink, setClassification, setLinkLabel, updateBlockParam,
 } from './modelops-lazy';
-import {findPreset, PRESETS} from './presets-lazy';
-import {renderReportPanel} from './report-lazy';
-import {renderScene} from './scene-lazy';
 import {drawScope} from './scope-lazy';
-import {renderSensorbench} from './sensorbench-lazy';
 import {t} from './strings-lazy';
 import {renderTuner} from './tuner-lazy';
-import {renderWiringPanel} from './wiring-lazy';
 
 const PALETTE_TYPES = ['step', 'ramp', 'const', 'sum', 'gain', 'saturation', 'sensor', 'pid', 'relay', 'fuzzy'];
 const MOVE_STEP = 20;
@@ -50,12 +43,13 @@ let counter = 0;
 /**
  * Context of the workspace template: the exercise menu grouped by topic.
  *
+ * @param {object[]} presets list of presets
  * @param {string} selected id of the selected preset
  * @returns {object[]} presetGroups
  */
-function presetGroups(selected) {
+function presetGroups(presets, selected) {
     const groups = [];
-    PRESETS.forEach((preset) => {
+    presets.forEach((preset) => {
         let group = groups.find((g) => g.key === preset.group);
         if (!group) {
             group = {key: preset.group, label: t('presetgroup_' + preset.group), presets: []};
@@ -100,13 +94,13 @@ export class Workspace {
         this.benchDir = 'up';
         this.wiringTerm = null;
         this.stopScene = null;
+        this.allowReport = options.showReport !== false;
+        this.allowClassLive = options.showClassLive !== false;
         this.showReport = false;
         this.showClassLive = false;
-        this.classLive = new ClassLive({
-            getProgram: () => this.program,
-            loadProgram: (prog) => this.load(prog),
-            onStatus: (msg) => this.setStatus(msg),
-        });
+        this.showIdent = false;
+        this.classLive = null;
+        this.presetsMod = null;
         this.history = new History();
         this.changeCallback = null;
         this.ready = this.render();
@@ -118,17 +112,31 @@ export class Workspace {
      * @returns {Promise<void>}
      */
     async render() {
-        const preset = this.options.preset && findPreset(this.options.preset) ? this.options.preset : PRESETS[0].id;
-        const initial = this.options.program || findPreset(preset).program;
+        const showPresets = this.options.showPresets !== false;
+        let preset = '';
+        let initial = this.options.program || null;
+        let groups = [];
+        if (showPresets || !initial) {
+            this.presetsMod = await import('filter_controllab/ui/presets-lazy');
+            const {findPreset, PRESETS} = this.presetsMod;
+            preset = this.options.preset && findPreset(this.options.preset) ? this.options.preset : PRESETS[0].id;
+            initial = initial || findPreset(preset).program;
+            if (showPresets) {
+                groups = presetGroups(PRESETS, preset);
+            }
+        }
         const mode = this.resolveMode(initial);
         const html = await Templates.renderForPromise('filter_controllab/workspace', {
-            showPresets: this.options.showPresets !== false,
+            showPresets,
             showAnalyzer: this.options.showAnalyzer !== false,
+            allowReport: this.allowReport,
+            allowClassLive: this.allowClassLive,
+            allowImport: this.allowReport,
             editable: mode === 'sandbox',
             canClassify: mode === 'sandbox' || mode === 'classify',
             canRestore: mode !== 'readonly',
             uniq: this.uniq,
-            presetGroups: presetGroups(preset),
+            presetGroups: groups,
             palette: PALETTE_TYPES.map((type) => ({type, label: t('block_' + type)})),
         });
         Templates.replaceNodeContents(this.root, html.html, html.js);
@@ -138,16 +146,22 @@ export class Workspace {
     }
 
     /**
-     * Load persisted theme preference ('light' or 'dark') from localStorage.
+     * Load persisted theme preference ('light' or 'dark') from localStorage, falling back to Moodle/OS dark mode.
      */
     initTheme() {
+        let saved = null;
         try {
-            const saved = window.localStorage.getItem('controllab-theme');
-            if (saved === 'dark' || saved === 'light') {
-                this.theme = saved;
-            }
+            saved = window.localStorage.getItem('controllab-theme');
         } catch (e) {
-            // Storage unavailable; keep default light theme.
+            // Storage unavailable; fall back to page/system theme.
+        }
+        if (saved === 'dark' || saved === 'light') {
+            this.theme = saved;
+        } else if (
+            document.documentElement?.dataset?.bsTheme === 'dark' ||
+            window.matchMedia?.('(prefers-color-scheme: dark)').matches
+        ) {
+            this.theme = 'dark';
         }
         this.applyTheme();
     }
@@ -255,12 +269,22 @@ export class Workspace {
     bindEvents() {
         const menu = this.root.querySelector('[data-action="preset"]');
         if (menu) {
-            menu.addEventListener('change', () => this.load(findPreset(menu.value).program));
+            menu.addEventListener('change', () => {
+                const found = this.presetsMod?.findPreset(menu.value);
+                if (found) {
+                    this.load(found.program);
+                }
+            });
         }
         this.root.querySelector('[data-action="undo"]')?.addEventListener('click', () => this.undo());
         this.root.querySelector('[data-action="redo"]')?.addEventListener('click', () => this.redo());
         this.root.querySelector('[data-action="autolayout"]')?.addEventListener('click', () => this.autoLayout());
         this.root.querySelector('[data-action="restore"]')?.addEventListener('click', () => this.restoreOriginal());
+        this.bindIoEvents();
+        this.root.querySelector('[data-action="toggle-ident"]')?.addEventListener('click', () => {
+            this.showIdent = !this.showIdent;
+            this.refreshScope();
+        });
         this.root.querySelector('[data-action="toggle-report"]')?.addEventListener('click', () => {
             this.showReport = !this.showReport;
             this.refreshPedagogy();
@@ -342,12 +366,26 @@ export class Workspace {
     }
 
     /**
+     * Lazily bind Export / Import (JSON and SVG) toolbar menu actions via io-lazy.js.
+     */
+    async bindIoEvents() {
+        const {bindIoMenu} = await import('filter_controllab/ui/io-lazy');
+        bindIoMenu(this.root, {
+            getProgram: () => this.program,
+            isEditable: () => this.effectiveMode === 'sandbox',
+            loadProgram: (prog) => this.load(prog),
+            setStatus: (msg, err) => this.setStatus(msg, err),
+        });
+    }
+
+    /**
      * Show/hide edit toolbar, palette and classification controls for the current mode.
      */
     syncModePanels() {
         const editable = this.effectiveMode === 'sandbox';
         const canClassify = editable || this.effectiveMode === 'classify';
         this.root.querySelector('[data-region="edit-actions"]')?.classList.toggle('d-none', !editable);
+        this.root.querySelector('[data-region="io-import"]')?.classList.toggle('d-none', !editable);
         this.root.querySelector('[data-action="restore"]')?.classList.toggle('d-none', this.effectiveMode === 'readonly');
         this.root.querySelector('[data-region="palette"]')?.classList.toggle('d-none', !editable);
         this.root.querySelector('[data-region="classification"]')?.classList.toggle('d-none', !canClassify);
@@ -423,16 +461,7 @@ export class Workspace {
             onLive: (id, patch) => this.handleTune(id, patch, false),
             onCommit: (id, patch) => this.handleTune(id, patch, true),
         });
-        renderFuzzyPanel(this.root.querySelector('[data-region="fuzzy"]'), this.program, editable, (id, rules) => {
-            this.handleUpdateParam(id, 'rules', rules);
-        });
-        renderDigitalPanel(this.root.querySelector('[data-region="digital"]'), this.program, editable, (patch) => {
-            const next = cloneModel(this.program);
-            next.meta.digital = Object.assign({}, next.meta.digital || {}, patch);
-            if (validate(next) === null) {
-                this.commit(next);
-            }
-        });
+        this.refreshFuzzyDigital(editable);
         this.refreshSensorbench();
         this.refreshWiring();
         this.refreshScope();
@@ -440,35 +469,98 @@ export class Workspace {
     }
 
     /**
+     * Lazily render the fuzzy rule table and digital sampling panels only when the model uses them.
+     *
+     * @param {boolean} editable whether editing is allowed
+     */
+    async refreshFuzzyDigital(editable) {
+        const fuzzyEl = this.root.querySelector('[data-region="fuzzy"]');
+        const digitalEl = this.root.querySelector('[data-region="digital"]');
+        const hasFuzzy = Boolean(this.program?.blocks?.some((b) => b.type === 'fuzzy'));
+        const hasDigital = Boolean(this.program?.meta?.digital);
+        if (!hasFuzzy && fuzzyEl) {
+            fuzzyEl.replaceChildren();
+            fuzzyEl.classList.add('d-none');
+        }
+        if (!hasDigital && digitalEl) {
+            digitalEl.replaceChildren();
+            digitalEl.classList.add('d-none');
+        }
+        if (!hasFuzzy && !hasDigital) {
+            return;
+        }
+        const snap = this.program;
+        const {renderDigitalPanel, renderFuzzyPanel} = await import('filter_controllab/ui/fuzzyui-lazy');
+        if (this.program !== snap) {
+            return;
+        }
+        if (hasFuzzy) {
+            renderFuzzyPanel(fuzzyEl, this.program, editable, (id, rules) => {
+                this.handleUpdateParam(id, 'rules', rules);
+            });
+        }
+        if (hasDigital) {
+            renderDigitalPanel(digitalEl, this.program, editable, (patch) => {
+                const next = cloneModel(this.program);
+                next.meta.digital = Object.assign({}, next.meta.digital || {}, patch);
+                if (validate(next) === null) {
+                    this.commit(next);
+                }
+            });
+        }
+    }
+
+    /**
      * Render optional Lab Report and Class Live drawers when toggled open.
      */
-    refreshPedagogy() {
+    async refreshPedagogy() {
         const repEl = this.root.querySelector('[data-region="report"]');
         if (repEl) {
-            repEl.classList.toggle('d-none', !this.showReport || !this.program);
-            if (this.showReport && this.program) {
-                renderReportPanel(repEl, this.program, this.effectiveMode === 'readonly', {
-                    onConclusionChange: (text) => {
-                        const next = cloneModel(this.program);
-                        if (text.trim() === '') {
-                            delete next.report;
-                        } else {
-                            next.report = {conclusion: text};
-                        }
-                        if (validate(next) === null) {
-                            this.commit(next);
-                        }
-                    },
-                    getDiagramSvg: () => this.root.querySelector('[data-region="diagram"] svg')?.outerHTML || '',
-                    getScopeSvg: () => this.root.querySelector('[data-region="scope-chart"] svg')?.outerHTML || '',
-                    onStatus: (msg) => this.setStatus(msg),
-                });
+            const showRep = this.allowReport && this.showReport && Boolean(this.program);
+            repEl.classList.toggle('d-none', !showRep);
+            if (showRep) {
+                const snap = this.program;
+                const {renderReportPanel} = await import('filter_controllab/ui/report-lazy');
+                if (this.program === snap && this.showReport) {
+                    renderReportPanel(repEl, this.program, this.effectiveMode === 'readonly', {
+                        onConclusionChange: (text) => {
+                            const next = cloneModel(this.program);
+                            if (text.trim() === '') {
+                                delete next.report;
+                            } else {
+                                next.report = {conclusion: text};
+                            }
+                            if (validate(next) === null) {
+                                this.commit(next);
+                            }
+                        },
+                        getDiagramSvg: () => this.root.querySelector('[data-region="diagram"] svg')?.outerHTML || '',
+                        getScopeSvg: () => this.root.querySelector('[data-region="scope-chart"] svg')?.outerHTML || '',
+                        onStatus: (msg) => this.setStatus(msg),
+                    });
+                }
             }
         }
         const liveEl = this.root.querySelector('[data-region="classlive"]');
         if (liveEl) {
-            liveEl.classList.toggle('d-none', !this.showClassLive);
-            if (this.showClassLive) {
+            const visible = this.allowClassLive && this.showClassLive;
+            liveEl.classList.toggle('d-none', !visible);
+            if (visible) {
+                if (!this.classLive) {
+                    const {ClassLive} = await import('filter_controllab/ui/classlive-lazy');
+                    if (!this.allowClassLive || !this.showClassLive) {
+                        return;
+                    }
+                    if (!this.classLive) {
+                        this.classLive = new ClassLive({
+                            getProgram: () => this.program,
+                            loadProgram: (prog) => this.load(prog),
+                            onStatus: (msg) => this.setStatus(msg),
+                            work: this.options.work || null,
+                            workKey: this.options.workKey || 'default',
+                        });
+                    }
+                }
                 this.classLive.render(liveEl);
             }
         }
@@ -477,9 +569,19 @@ export class Workspace {
     /**
      * Render the measuring-chain wiring panel when model.wiring is present.
      */
-    refreshWiring() {
+    async refreshWiring() {
         const el = this.root.querySelector('[data-region="wiring"]');
         if (!el || !this.program) {
+            return;
+        }
+        if (!this.program.wiring) {
+            el.replaceChildren();
+            el.classList.add('d-none');
+            return;
+        }
+        const snap = this.program;
+        const {renderWiringPanel} = await import('filter_controllab/ui/wiring-lazy');
+        if (this.program !== snap) {
             return;
         }
         renderWiringPanel(el, {
@@ -537,7 +639,7 @@ export class Workspace {
     /**
      * Render the Sensorbench panel when in sensorbench mode or when a non-linear/configured transducer is present.
      */
-    refreshSensorbench() {
+    async refreshSensorbench() {
         const el = this.root.querySelector('[data-region="sensorbench"]');
         if (!el || !this.program) {
             return;
@@ -552,6 +654,11 @@ export class Workspace {
         if (!show) {
             el.replaceChildren();
             el.classList.add('d-none');
+            return;
+        }
+        const snap = this.program;
+        const {renderSensorbench} = await import('filter_controllab/ui/sensorbench-lazy');
+        if (this.program !== snap) {
             return;
         }
         renderSensorbench(el, {
@@ -652,8 +759,59 @@ export class Workspace {
         }, this.showControl);
         if (this.stopScene) {
             this.stopScene();
+            this.stopScene = null;
         }
-        this.stopScene = renderScene(this.root.querySelector('[data-region="scene"]'), this.program, result);
+        this.refreshIdent(result);
+        this.refreshScene(result);
+    }
+
+    /**
+     * Lazily render the first-order process identification panel when toggled open.
+     *
+     * @param {{samples: object[], metrics: object}} result simulation output
+     */
+    async refreshIdent(result) {
+        const el = this.root.querySelector('[data-region="ident"]');
+        if (!el) {
+            return;
+        }
+        el.classList.toggle('d-none', !this.showIdent || !this.program);
+        if (!this.showIdent || !this.program) {
+            return;
+        }
+        const snap = this.program;
+        const {renderIdentPanel} = await import('filter_controllab/ui/ident-lazy');
+        if (this.program === snap && this.showIdent) {
+            renderIdentPanel(el, this.program, result);
+        }
+    }
+
+    /**
+     * Lazily render the animated SVG scene only when the model has a servo or named process scene.
+     *
+     * @param {{samples: object[], metrics: object}} result simulation output
+     */
+    async refreshScene(result) {
+        const sceneEl = this.root.querySelector('[data-region="scene"]');
+        if (!sceneEl || !this.program) {
+            return;
+        }
+        const ptype = this.program.plant?.type;
+        const hasScene = Boolean(this.program.meta?.scene || ptype === 'dc_position' || ptype === 'dc_speed');
+        if (!hasScene) {
+            sceneEl.replaceChildren();
+            sceneEl.classList.add('d-none');
+            return;
+        }
+        const snap = this.program;
+        const {renderScene} = await import('filter_controllab/ui/scene-lazy');
+        if (this.program !== snap) {
+            return;
+        }
+        if (this.stopScene) {
+            this.stopScene();
+        }
+        this.stopScene = renderScene(sceneEl, this.program, result);
     }
 
     /**

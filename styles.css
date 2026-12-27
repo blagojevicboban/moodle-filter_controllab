@@ -867,3 +867,124 @@
 .controllab-workspace[data-theme="dark"] .table {
     color: #e9ecef;
 }
+
+.controllab-io-menu {
+    position: relative;
+    display: inline-block;
+}
+
+.controllab-io-menu summary {
+    list-style: none;
+}
+
+.controllab-io-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.controllab-io-dropdown {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    min-width: 12rem;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.25rem;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 0.25rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.controllab-io-item {
+    text-align: left;
+    text-decoration: none;
+    color: #212529;
+    padding: 0.35rem 0.5rem;
+}
+
+.controllab-io-item:hover {
+    background: #f1f3f5;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-io-dropdown {
+    background: #24282e;
+    border-color: #495057;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-io-item {
+    color: #e9ecef;
+}
+
+.controllab-workspace[data-theme="dark"] .controllab-io-item:hover {
+    background: #343a40;
+}
+
+.controllab-tuner-num {
+    width: 5.5rem;
+    flex: 0 0 5.5rem;
+    text-align: right;
+}
+
+.controllab-tuner-form {
+    margin-left: auto;
+}
+
+@media (max-width: 768px) {
+    .controllab-workspace {
+        padding: 0.5rem;
+    }
+
+    .controllab-toolbar {
+        gap: 0.35rem;
+    }
+
+    .controllab-preset {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .controllab-palette {
+        gap: 0.35rem;
+    }
+
+    .controllab-palette-btn {
+        min-height: 2.25rem;
+        padding: 0.3rem 0.6rem;
+    }
+
+    .controllab-tuner-head {
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .controllab-tuner-form {
+        margin-left: 0;
+    }
+
+    .controllab-tuner-row {
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
+
+    .controllab-tuner-slider {
+        min-width: 8rem;
+        flex: 1 1 8rem;
+    }
+
+    .controllab-tuner-num {
+        width: 4.75rem;
+        flex: 0 0 4.75rem;
+    }
+
+    .controllab-blocks {
+        display: block;
+        overflow-x: auto;
+    }
+
+    .controllab-classify {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

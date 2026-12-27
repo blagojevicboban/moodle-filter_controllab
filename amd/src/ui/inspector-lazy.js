@@ -23,7 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {BLOCKS, PLANT_ID, PLANTS} from '../engine/model';
+import {BLOCKS, PLANT_ID, PLANTS} from '../engine/model-lazy';
 import {isLocked} from './modelops-lazy';
 import {t} from './strings-lazy';
 

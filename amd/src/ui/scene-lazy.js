@@ -24,7 +24,7 @@
  */
 
 import {formatQ, ONE} from '../engine/fixed-lazy';
-import {downsample} from '../engine/sim';
+import {downsample} from '../engine/sim-lazy';
 import {t} from './strings-lazy';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

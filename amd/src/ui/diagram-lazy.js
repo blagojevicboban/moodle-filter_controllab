@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {BLOCKS, endpoint, PLANT_ID} from '../engine/model';
+import {BLOCKS, endpoint, PLANT_ID} from '../engine/model-lazy';
 import {routeEdges} from './route-lazy';
 
 export const NODE_W = 140;

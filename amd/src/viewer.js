@@ -23,7 +23,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {Workspace} from './ui/workspace';
 import {load} from './ui/langload';
 
 /**
@@ -45,16 +44,27 @@ function embeddedProgram(node) {
 
 /**
  * Mount all unmounted ControlLab widgets of the page.
+ *
+ * @param {(object|null)} [work=null] optional server-side class view / live broadcast context
  */
-export async function init() {
-    await load();
-    document.querySelectorAll('[data-controllab]:not([data-controllab-mounted])').forEach((node) => {
+export async function init(work = null) {
+    const nodes = Array.from(document.querySelectorAll('[data-controllab]:not([data-controllab-mounted])'));
+    if (!nodes.length) {
+        return;
+    }
+    const [, {Workspace}] = await Promise.all([
+        load(),
+        import('filter_controllab/ui/workspace-lazy'),
+    ]);
+    nodes.filter((node) => !node.hasAttribute('data-controllab-mounted')).forEach((node, idx) => {
         node.setAttribute('data-controllab-mounted', '1');
         const program = embeddedProgram(node);
         new Workspace(node, {
             program,
             preset: node.dataset.preset,
-            showPresets: node.dataset.presets !== '0' && !node.dataset.program,
+            work,
+            workKey: node.dataset.preset || 'embed_' + idx,
+            showPresets: node.dataset.presets ? node.dataset.presets !== '0' : !node.dataset.program,
             showAnalyzer: node.dataset.analyzer !== '0',
             mode: node.dataset.mode || 'sandbox',
         });

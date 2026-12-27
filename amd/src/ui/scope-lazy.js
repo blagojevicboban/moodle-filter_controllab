@@ -23,7 +23,7 @@
  */
 
 import {formatQ, ONE} from '../engine/fixed-lazy';
-import {downsample} from '../engine/sim';
+import {downsample} from '../engine/sim-lazy';
 
 export const SCOPE_W = 640;
 export const SCOPE_H = 250;

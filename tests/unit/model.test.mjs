@@ -22,7 +22,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validate, describe, endpoint} from '../../amd/src/engine/model.js';
+import {validate, describe, endpoint} from '../../amd/src/engine/model-lazy.js';
 import {PRESETS} from '../../amd/src/ui/presets-lazy.js';
 import {STR} from '../../amd/src/ui/strings-lazy.js';
 

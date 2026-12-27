@@ -21,8 +21,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {WIRING_STANDARDS} from '../engine/model';
-import {checkWiring} from '../engine/wiringcheck';
+import {WIRING_STANDARDS} from '../engine/model-lazy';
+import {checkWiring} from '../engine/wiringcheck-lazy';
 import {t} from './strings-lazy';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

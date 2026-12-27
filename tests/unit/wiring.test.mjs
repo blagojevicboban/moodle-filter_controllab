@@ -23,7 +23,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkWiring} from '../../amd/src/engine/wiringcheck.js';
+import {checkWiring} from '../../amd/src/engine/wiringcheck-lazy.js';
 
 test('valid 4-20 mA loop passes with zero issues', () => {
     const r = checkWiring({

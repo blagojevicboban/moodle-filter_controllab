@@ -20,7 +20,7 @@
  * null for a valid model, otherwise a short English description of the first problem; qtype_controllab has a PHP twin
  * and both must agree (tests/golden/model-cases.json).
  *
- * @module     filter_controllab/engine/model
+ * @module     filter_controllab/engine/model-lazy
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

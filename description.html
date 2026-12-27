@@ -8,10 +8,11 @@
   </div>
 
   <hr>
-  <p><strong>What's new in 1.0.2</strong></p>
+  <p><strong>What's new in 1.1.0</strong></p>
   <ul>
-    <li><strong>Parameter table:</strong> The table and the lab report now show the time and the value of a load disturbance.</li>
-    <li><strong>Process scenes:</strong> The heating chamber and the other process scenes now say Disturbance active instead of Load torque active.</li>
+    <li><strong>Server-side Class view and Follow the teacher:</strong> teachers can broadcast models live and inspect student submissions across devices with full Moodle Privacy API support.</li>
+    <li><strong>Faster page loads:</strong> core engine and workspace modules now lazy-load on demand, cutting global site JavaScript by over 50 KB.</li>
+    <li><strong>PID tuner, process identification and I/O:</strong> added numeric inputs and an ISA/Parallel toggle in the PID tuner, first-order step-response identification (K, tau, Tm), JSON/SVG export and import, automatic dark theme detection and responsive mobile layout.</li>
   </ul>
 
   <hr>
@@ -28,18 +29,19 @@
 
   <hr>
   <p><strong>The ControlLab plugins</strong></p>
-  <p>ControlLab has three plugins that work together. Install the filter first and enable it under Site administration &gt; Plugins &gt; Filters.</p>
+  <p>ControlLab has four plugins that work together. Install the filter first and enable it under Site administration &gt; Plugins &gt; Filters.</p>
   <ul>
     <li><strong>ControlLab Viewer (filter_controllab):</strong> the control systems simulator. (this plugin)</li>
     <li><strong>ControlLab for TinyMCE (tiny_controllab):</strong> a TinyMCE button that inserts and edits systems in pages, books, lessons and quiz text.</li>
     <li><strong>ControlLab question type (qtype_controllab):</strong> auto-graded control systems questions; the PHP server recomputes the grade deterministically.</li>
+    <li><strong>ControlLab control system submission (assignsubmission_controllab):</strong> assignment submission type where students submit a control system and teachers simulate it in the grader.</li>
   </ul>
 
   <hr>
   <p><strong>Requirements and privacy</strong></p>
   <ul>
     <li>Moodle 4.5 to 5.3, PHP 8.2+.</li>
-    <li>The plugin stores no personal data and makes no external network requests.</li>
+    <li>Stores optional class-view copies and temporary live teacher broadcasts inside Moodle only (full Moodle Privacy API support); makes no external network requests.</li>
   </ul>
   <p><strong>Learn more:</strong> <a href="https://codelabedu.com/control-systems-pid-lab-moodle" target="_blank" rel="noreferrer noopener">ControlLab for Moodle</a>, <a href="https://codelabedu.com/play-controllab" target="_blank" rel="noreferrer noopener">ControlLab playground, no account needed</a>, <a href="https://codelabedu.com/packs" target="_blank" rel="noreferrer noopener">free question packs</a>.</p>
 </div>

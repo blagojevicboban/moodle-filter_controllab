@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {BLOCKS, CLASSIFICATION, defaultBlock, endpoint, PLANT_ID, validate} from '../engine/model';
+import {BLOCKS, CLASSIFICATION, defaultBlock, endpoint, PLANT_ID, validate} from '../engine/model-lazy';
 
 const GRID = 20;
 const PREFIX = {

@@ -23,8 +23,8 @@
  */
 
 import {formatQ} from '../engine/fixed-lazy';
-import {describe} from '../engine/model';
-import {simulate} from '../engine/sim';
+import {describe} from '../engine/model-lazy';
+import {simulate} from '../engine/sim-lazy';
 import {t} from './strings-lazy';
 
 /**

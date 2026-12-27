@@ -25,9 +25,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseQ, formatQ, mulq, divq, SAT} from '../../amd/src/engine/fixed-lazy.js';
-import {validate} from '../../amd/src/engine/model.js';
+import {validate} from '../../amd/src/engine/model-lazy.js';
 import {evalSensor, SENSOR_CATALOG} from '../../amd/src/engine/sensors-lazy.js';
-import {simulate} from '../../amd/src/engine/sim.js';
+import {simulate} from '../../amd/src/engine/sim-lazy.js';
 import {PRESETS} from '../../amd/src/ui/presets-lazy.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

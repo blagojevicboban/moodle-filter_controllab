@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 - 2026-12-28
+- Performance: converted core engine and workspace modules (`model-lazy`, `sim-lazy`, `wiringcheck-lazy`, `workspace-lazy`) to true lazy loading and dynamically load optional panels (`presets`, `scene`, `sensorbench`, `wiring`, `fuzzyui`, `report`, `classlive`, `io`, `ident`) on demand, reducing Moodle `first.js` footprint by ~55 KB.
+- Server-side Class view and Follow the teacher: added `filter_controllab_work` and `filter_controllab_live` tables, capabilities, AJAX web services with separate-groups support, daily cleanup task, and full Moodle Privacy API support (retaining `BroadcastChannel` fallback outside Moodle).
+- PID tuner: added synced numeric inputs for exact parameter entry and an ISA (`Kp, Ti, Td`) / Parallel (`Kp, Ki, Kd`) toggle.
+- Toolbar Export / Import menu: download or copy `controllab-v1` JSON, import validated JSON in sandbox mode, and download diagram or oscilloscope SVGs.
+- Process identification: added first-order step-response identification (`K`, `τ`, `T_m` via the 63.2% method) directly in the oscilloscope.
+- UX and polish: added `showReport`/`showClassLive` options (hidden in quizzes/assignments), automatic Moodle dark theme (`data-bs-theme="dark"` / `prefers-color-scheme`) detection, responsive mobile CSS (`@media (max-width: 768px)`), and per-page `js_call_amd` deduplication in `text_filter`.
+
 ## 1.0.2 - 2026-12-27
 - Fixed: the parameter table and the lab report show the time and the value of a load disturbance instead of `[object Object]`.
 - Fixed: process scenes such as the heating chamber show "Disturbance active" instead of "Load torque active".

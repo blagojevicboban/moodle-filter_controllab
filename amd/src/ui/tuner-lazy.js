@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Live PID parameter tuner (Kp, Ti, Td sliders and P / PI / PD / PID quick action selectors).
+ * Live PID parameter tuner (Kp, Ti, Td sliders + numeric inputs, ISA/Parallel switch and P/PI/PD/PID quick modes).
  *
  * @module     filter_controllab/ui/tuner-lazy
  * @copyright  2026 Boban Blagojević
@@ -24,26 +24,92 @@
 import {isLocked} from './modelops-lazy';
 import {t} from './strings-lazy';
 
-const SLIDERS = [
+const ISA_SLIDERS = [
     {key: 'kp', label: 'Kp', min: 0, max: 20, step: 0.1, digits: 2},
     {key: 'ti', label: 'Ti (s)', min: 0, max: 30, step: 0.2, digits: 2},
     {key: 'td', label: 'Td (s)', min: 0, max: 10, step: 0.05, digits: 2},
 ];
 
+const PARALLEL_SLIDERS = [
+    {key: 'kp', label: 'Kp', min: 0, max: 20, step: 0.1, digits: 2},
+    {key: 'ki', label: 'Ki (1/s)', min: 0, max: 10, step: 0.05, digits: 2},
+    {key: 'kd', label: 'Kd (s)', min: 0, max: 20, step: 0.1, digits: 2},
+];
+
 /**
- * Format a slider numeric value into a clean Q16-compatible decimal string.
+ * Format a numeric value into a clean Q16-compatible decimal string.
  *
  * @param {number} num value
  * @param {number} digits decimal places
  * @returns {string}
  */
 function fmtVal(num, digits) {
-    const fixed = Number(num).toFixed(digits);
+    const safe = Number.isFinite(num) && num >= 0 ? num : 0;
+    const fixed = Number(safe).toFixed(digits);
     return fixed.replace(/\.?0+$/, '') || '0';
 }
 
 /**
- * Build one slider row for Kp, Ti or Td.
+ * Read the displayed value for a parameter in ISA or Parallel form.
+ *
+ * @param {string} key parameter key ('kp'|'ti'|'td'|'ki'|'kd')
+ * @param {object} pid PID block (stored in ISA form: kp, ti, td)
+ * @returns {number}
+ */
+function readParam(key, pid) {
+    const kp = Number(pid.kp) || 0;
+    const ti = Number(pid.ti) || 0;
+    const td = Number(pid.td) || 0;
+    if (key === 'kp') {
+        return kp;
+    }
+    if (key === 'ti') {
+        return ti;
+    }
+    if (key === 'td') {
+        return td;
+    }
+    if (key === 'ki') {
+        return ti > 0 ? kp / ti : 0;
+    }
+    if (key === 'kd') {
+        return kp * td;
+    }
+    return 0;
+}
+
+/**
+ * Convert a changed value in ISA or Parallel form back into an ISA patch ({kp|ti|td}).
+ *
+ * @param {string} key parameter key
+ * @param {number} val new non-negative value
+ * @param {object} pid current PID block
+ * @param {number} digits rounding precision
+ * @returns {object}
+ */
+function toIsaPatch(key, val, pid, digits) {
+    const safe = Number.isFinite(val) && val >= 0 ? val : 0;
+    if (key === 'kp' || key === 'ti' || key === 'td') {
+        return {[key]: fmtVal(safe, digits)};
+    }
+    const kp = Number(pid.kp) || 0;
+    if (key === 'ki') {
+        if (safe <= 0 || kp <= 0) {
+            return {ti: '0'};
+        }
+        return {ti: fmtVal(kp / safe, 2)};
+    }
+    if (key === 'kd') {
+        if (safe <= 0 || kp <= 0) {
+            return {td: '0'};
+        }
+        return {td: fmtVal(safe / kp, 2)};
+    }
+    return {};
+}
+
+/**
+ * Build one slider + numeric input row.
  *
  * @param {object} spec slider spec
  * @param {object} pid PID block
@@ -51,38 +117,55 @@ function fmtVal(num, digits) {
  * @returns {HTMLDivElement}
  */
 function sliderRow(spec, pid, actions) {
-    const row = document.createElement('label');
+    const row = document.createElement('div');
     row.className = 'controllab-tuner-row';
     const name = document.createElement('span');
     name.className = 'controllab-tuner-name';
     name.textContent = spec.label;
 
-    const current = Number(pid[spec.key]);
+    const current = readParam(spec.key, pid);
+    const maxVal = Math.max(spec.max, Number.isFinite(current) ? Math.ceil(current * 1.5) : spec.max);
     const slider = document.createElement('input');
     slider.type = 'range';
     slider.className = 'form-range controllab-tuner-slider';
     slider.min = String(spec.min);
-    slider.max = String(Math.max(spec.max, Number.isFinite(current) ? Math.ceil(current * 1.5) : spec.max));
+    slider.max = String(maxVal);
     slider.step = String(spec.step);
     slider.value = String(Number.isFinite(current) ? current : 0);
     slider.dataset.tuneParam = spec.key;
+    slider.setAttribute('aria-label', spec.label);
 
-    const readout = document.createElement('span');
-    readout.className = 'controllab-tuner-val';
-    readout.textContent = pid[spec.key];
+    const num = document.createElement('input');
+    num.type = 'number';
+    num.className = 'form-control form-control-sm controllab-tuner-num';
+    num.min = '0';
+    num.step = 'any';
+    num.value = fmtVal(current, spec.digits);
+    num.dataset.tuneNum = spec.key;
+    num.setAttribute('aria-label', spec.label);
 
     slider.addEventListener('input', () => {
-        const text = fmtVal(Number(slider.value), spec.digits);
-        readout.textContent = text;
-        actions.onLive(pid.id, {[spec.key]: text});
+        const val = Number(slider.value);
+        num.value = fmtVal(val, spec.digits);
+        actions.onLive(pid.id, toIsaPatch(spec.key, val, pid, spec.digits));
     });
     slider.addEventListener('change', () => {
-        const text = fmtVal(Number(slider.value), spec.digits);
-        readout.textContent = text;
-        actions.onCommit(pid.id, {[spec.key]: text});
+        const val = Number(slider.value);
+        num.value = fmtVal(val, spec.digits);
+        actions.onCommit(pid.id, toIsaPatch(spec.key, val, pid, spec.digits));
+    });
+    num.addEventListener('change', () => {
+        const parsed = parseFloat(String(num.value).replace(',', '.'));
+        const val = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+        if (val > Number(slider.max)) {
+            slider.max = String(Math.ceil(val * 1.5));
+        }
+        slider.value = String(val);
+        num.value = fmtVal(val, spec.digits);
+        actions.onCommit(pid.id, toIsaPatch(spec.key, val, pid, spec.digits));
     });
 
-    row.append(name, slider, readout);
+    row.append(name, slider, num);
     return row;
 }
 
@@ -125,11 +208,29 @@ export function renderTuner(container, model, editable, actions) {
         container.classList.add('d-none');
         return;
     }
+    const form = container.dataset.pidForm === 'parallel' ? 'parallel' : 'isa';
+
     const header = document.createElement('div');
     header.className = 'controllab-tuner-head';
     const title = document.createElement('strong');
     title.textContent = t('tuner_title', pid.id);
     header.appendChild(title);
+
+    const formGroup = document.createElement('div');
+    formGroup.className = 'btn-group btn-group-sm controllab-tuner-form';
+    [['isa', 'tuner_form_isa'], ['parallel', 'tuner_form_parallel']].forEach(([key, strKey]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn ' + (form === key ? 'btn-secondary' : 'btn-outline-secondary');
+        btn.dataset.pidForm = key;
+        btn.textContent = t(strKey);
+        btn.addEventListener('click', () => {
+            container.dataset.pidForm = key;
+            renderTuner(container, model, editable, actions);
+        });
+        formGroup.appendChild(btn);
+    });
+    header.appendChild(formGroup);
 
     const modeGroup = document.createElement('div');
     modeGroup.className = 'btn-group btn-group-sm controllab-tuner-modes';
@@ -153,7 +254,8 @@ export function renderTuner(container, model, editable, actions) {
 
     const sliders = document.createElement('div');
     sliders.className = 'controllab-tuner-sliders';
-    SLIDERS.forEach((spec) => sliders.appendChild(sliderRow(spec, pid, actions)));
+    const specs = form === 'parallel' ? PARALLEL_SLIDERS : ISA_SLIDERS;
+    specs.forEach((spec) => sliders.appendChild(sliderRow(spec, pid, actions)));
 
     container.replaceChildren(header, sliders);
     container.classList.remove('d-none');

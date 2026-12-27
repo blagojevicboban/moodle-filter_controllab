@@ -24,6 +24,9 @@
     {
         "showPresets": true,
         "showAnalyzer": true,
+        "allowReport": true,
+        "allowClassLive": true,
+        "allowImport": true,
         "editable": true,
         "canClassify": true,
         "canRestore": true,
@@ -69,12 +72,40 @@
         <button type="button" class="btn btn-sm btn-outline-warning{{^canRestore}} d-none{{/canRestore}}" data-action="restore">
             {{#str}} restore_original, filter_controllab {{/str}}
         </button>
+        <details class="controllab-io-menu" data-region="io-menu">
+            <summary class="btn btn-sm btn-outline-secondary">{{#str}} io_menu, filter_controllab {{/str}}</summary>
+            <div class="controllab-io-dropdown">
+                <button type="button" class="btn btn-sm btn-link controllab-io-item" data-action="io-export-json">
+                    {{#str}} io_export_json, filter_controllab {{/str}}
+                </button>
+                <button type="button" class="btn btn-sm btn-link controllab-io-item" data-action="io-copy-json">
+                    {{#str}} io_copy_json, filter_controllab {{/str}}
+                </button>
+                {{#allowImport}}
+                <button type="button" class="btn btn-sm btn-link controllab-io-item{{^editable}} d-none{{/editable}}"
+                        data-action="io-import-json" data-region="io-import">
+                    {{#str}} io_import_json, filter_controllab {{/str}}
+                </button>
+                <input type="file" accept=".json,application/json" class="d-none" data-region="io-file">
+                {{/allowImport}}
+                <button type="button" class="btn btn-sm btn-link controllab-io-item" data-action="io-export-svg-diagram">
+                    {{#str}} io_export_svg_diagram, filter_controllab {{/str}}
+                </button>
+                <button type="button" class="btn btn-sm btn-link controllab-io-item" data-action="io-export-svg-scope">
+                    {{#str}} io_export_svg_scope, filter_controllab {{/str}}
+                </button>
+            </div>
+        </details>
+        {{#allowReport}}
         <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-report">
             {{#str}} report_btn, filter_controllab {{/str}}
         </button>
+        {{/allowReport}}
+        {{#allowClassLive}}
         <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-classlive">
             {{#str}} classlive_btn, filter_controllab {{/str}}
         </button>
+        {{/allowClassLive}}
         <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-theme">
             {{#str}} theme_dark, filter_controllab {{/str}}
         </button>
@@ -117,9 +148,13 @@
                 <input type="checkbox" id="controllab-show-u-{{uniq}}" data-action="show-control" checked>
                 <span>{{#str}} scope_show_u, filter_controllab {{/str}}</span>
             </label>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-ident">
+                {{#str}} ident_btn, filter_controllab {{/str}}
+            </button>
         </div>
         <div class="controllab-scope-chart" data-region="scope-chart"></div>
         <div class="controllab-scope-metrics" data-region="scope-metrics"></div>
+        <div class="controllab-ident d-none mt-2" data-region="ident"></div>
     </div>
 
     <div class="controllab-report d-none" data-region="report"></div>

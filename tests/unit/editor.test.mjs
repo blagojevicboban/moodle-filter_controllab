@@ -23,7 +23,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analyzeTopology} from '../../amd/src/engine/model.js';
+import {analyzeTopology} from '../../amd/src/engine/model-lazy.js';
 import {layout} from '../../amd/src/ui/diagram-lazy.js';
 import {History} from '../../amd/src/ui/history-lazy.js';
 import {

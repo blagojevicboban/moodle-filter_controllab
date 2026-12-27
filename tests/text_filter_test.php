@@ -55,9 +55,38 @@ final class text_filter_test extends \advanced_testcase {
      * Text containing data-controllab keeps its markup and loads filter_controllab/viewer.
      */
     public function test_program_loads_viewer(): void {
-        $text = '<div class="controllab-embed" data-controllab="1" data-preset="p01_start_stop"></div>';
+        $text = '<div class="controllab-embed" data-controllab="1" data-preset="p01_open_loop"></div>';
         [$filtered, $js] = $this->filter_text($text);
         $this->assertSame($text, $filtered);
         $this->assertStringContainsString('filter_controllab/viewer', $js);
+    }
+
+    /**
+     * Multiple filter passes on the same page queue filter_controllab/viewer only once.
+     */
+    public function test_multiple_blocks_load_viewer_once(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $block = '<div class="controllab-embed" data-controllab="1" data-preset="p01_open_loop"></div>';
+
+        $PAGE = new \moodle_page();
+        $PAGE->set_url('/');
+        $PAGE->set_context(\context_system::instance());
+        $filter = new text_filter(\context_system::instance(), []);
+        $filter->filter($block);
+        $once = $PAGE->requires->get_end_code();
+
+        $PAGE = new \moodle_page();
+        $PAGE->set_url('/');
+        $PAGE->set_context(\context_system::instance());
+        $filter = new text_filter(\context_system::instance(), []);
+        $filter->filter($block);
+        $filter->filter($block);
+        $twice = $PAGE->requires->get_end_code();
+
+        $this->assertSame(
+            substr_count($once, 'filter_controllab/viewer'),
+            substr_count($twice, 'filter_controllab/viewer')
+        );
     }
 }

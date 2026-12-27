@@ -19,13 +19,13 @@
  * Explicit Euler integration with fixed step meta.dtMs. Every arithmetic operation goes through fixed.js so the
  * JavaScript engine and the PHP twin (qtype_controllab\local\simulator) produce bit-identical results.
  *
- * @module     filter_controllab/engine/sim
+ * @module     filter_controllab/engine/sim-lazy
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 import {addq, clampq, divq, mulq, ONE, parseQ, ratioQ, SAT, subq} from './fixed-lazy';
-import {BLOCKS, endpoint, PLANT_ID} from './model';
+import {BLOCKS, endpoint, PLANT_ID} from './model-lazy';
 import {evalSensor} from './sensors-lazy';
 
 /**
