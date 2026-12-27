@@ -749,6 +749,23 @@ export function analyzeTopology(model) {
 }
 
 /**
+ * Text of one parameter for the tables: a list as "0..100", an object as one entry per field ("load.atMs=3000").
+ *
+ * @param {string} key parameter name
+ * @param {*} value parameter value
+ * @returns {string}
+ */
+function paramText(key, value) {
+    if (Array.isArray(value)) {
+        return key + '=' + value.join('..');
+    }
+    if (value !== null && typeof value === 'object') {
+        return Object.entries(value).map(([name, inner]) => paramText(key + '.' + name, inner)).join(', ');
+    }
+    return key + '=' + value;
+}
+
+/**
  * Rows for a table of the system: every block and the plant with its parameters as text.
  *
  * @param {object} model valid model
@@ -758,7 +775,7 @@ export function describe(model) {
     const skip = new Set(['id', 'type', 'x', 'y']);
     const text = (node) => Object.entries(node)
         .filter(([key]) => !skip.has(key))
-        .map(([key, value]) => key + '=' + (Array.isArray(value) ? value.join('..') : value))
+        .map(([key, value]) => paramText(key, value))
         .join(', ');
     const rows = model.blocks.map((block) => ({id: block.id, type: block.type, params: text(block)}));
     rows.push({id: PLANT_ID, type: PLANT_ID, params: text(model.plant) + ' (' + model.plant.type + ')'});

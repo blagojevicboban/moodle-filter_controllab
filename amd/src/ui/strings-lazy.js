@@ -144,6 +144,7 @@ export const STR = {
     restore_original: 'Restore original',
     restored: 'Restored to the original model.',
     scene_boiler_title: 'Heating chamber / boiler scene',
+    scene_disturbance_active: 'Disturbance active',
     scene_flow_title: 'Flow pipe scene',
     scene_humidity_title: 'Humidity chamber scene',
     scene_lighting_title: 'Lighting scene',

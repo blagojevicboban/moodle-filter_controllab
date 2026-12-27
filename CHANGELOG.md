@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 - 2026-12-27
+- Fixed: the parameter table and the lab report show the time and the value of a load disturbance instead of `[object Object]`.
+- Fixed: process scenes such as the heating chamber show "Disturbance active" instead of "Load torque active".
+
 ## 1.0.1 - 2026-12-20
 
 - Faster pages on the whole site: the internal modules are no longer part of the JavaScript that Moodle loads on every page (first.js). They are loaded only on pages that use the plugin.

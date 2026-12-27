@@ -166,6 +166,7 @@ $string['report_title'] = 'Izveštaj o laboratorijskoj vežbi';
 $string['restore_original'] = 'Vrati original';
 $string['restored'] = 'Vraćen je početni model.';
 $string['scene_boiler_title'] = 'Scena grejne komore / kotla';
+$string['scene_disturbance_active'] = 'Poremećaj aktivan';
 $string['scene_flow_title'] = 'Scena protoka kroz cevovod';
 $string['scene_humidity_title'] = 'Scena klimatske komore (vlažnost)';
 $string['scene_lighting_title'] = 'Scena osvetljenosti';

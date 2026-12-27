@@ -235,7 +235,7 @@ function processSvg(kind, sample, maxVal, loadActive) {
     svg.appendChild(svgEl('line', {x1: spX, y1: gy - 6, x2: spX, y2: gy + gh + 6, 'class': 'controllab-scene-target'}));
     if (loadActive) {
         const badge = svgEl('text', {x: gx, y: 30, 'class': 'controllab-scene-load'});
-        badge.textContent = t('scene_load_active');
+        badge.textContent = t('scene_disturbance_active');
         svg.appendChild(badge);
     }
     return svg;

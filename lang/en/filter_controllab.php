@@ -166,6 +166,7 @@ $string['report_title'] = 'Lab exercise report';
 $string['restore_original'] = 'Restore original';
 $string['restored'] = 'Restored to the original model.';
 $string['scene_boiler_title'] = 'Heating chamber / boiler scene';
+$string['scene_disturbance_active'] = 'Disturbance active';
 $string['scene_flow_title'] = 'Flow pipe scene';
 $string['scene_humidity_title'] = 'Humidity chamber scene';
 $string['scene_lighting_title'] = 'Lighting scene';

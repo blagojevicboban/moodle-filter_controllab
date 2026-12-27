@@ -112,3 +112,14 @@ test('describe lists every block and the plant', () => {
     assert.equal(rows[4].id, 'plant');
     assert.match(rows[4].params, /gain=1.5, tauMs=8000 \(first_order\)/);
 });
+
+test('describe writes the load disturbance as plain values', () => {
+    const program = copy(PRESETS.find((p) => p.id === 'p21_boiler_temp').program);
+    const plant = describe(program).find((row) => row.id === 'plant');
+    assert.match(plant.params, /load\.atMs=30000, load\.value=15/);
+    for (const preset of PRESETS) {
+        for (const row of describe(preset.program)) {
+            assert.ok(!row.params.includes('[object'), preset.id + ' ' + row.id);
+        }
+    }
+});
