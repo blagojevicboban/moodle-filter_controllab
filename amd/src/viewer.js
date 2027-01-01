@@ -43,11 +43,69 @@ function embeddedProgram(node) {
 }
 
 /**
+ * Plain-text statement before a ControlLab embed.
+ *
+ * @param {Element} node
+ * @returns {string}
+ */
+function taskOf(node) {
+    const before = node.previousElementSibling;
+    return before && /^(P|H[1-6]|DIV)$/.test(before.tagName) && !before.querySelector('[data-controllab]')
+        ? before.textContent.trim().slice(0, 1500) : '';
+}
+
+/**
+ * Mount the optional Lab Tutor character (local_labtutor) beside an editable ControlLab workspace.
+ *
+ * @param {Element} node
+ * @param {object} workspace
+ * @param {string} mode
+ * @param {?object} tutor
+ */
+async function addTutor(node, workspace, mode, tutor) {
+    if (!tutor || mode === 'readonly') {
+        return;
+    }
+    const host = workspace.root || node;
+    const task = taskOf(node);
+    try {
+        const {mount: mountTutor} = await import('local_labtutor/avatar');
+        await mountTutor(host, {
+            contextid: tutor.contextid,
+            kind: 'controllab',
+            name: tutor.name,
+            ai: tutor.ai,
+            openquiz: tutor.openquiz || '',
+            speech: Boolean(tutor.speech),
+            speechlang: tutor.speechlang || '',
+            lang: () => 'Control Systems / PID',
+            getTask: () => task,
+            getWork: () => {
+                try {
+                    const data = typeof workspace.getProgram === 'function' ? workspace.getProgram() : workspace.program;
+                    return data ? JSON.stringify(data).slice(0, 5000) : '';
+                } catch (e) {
+                    return '';
+                }
+            },
+            getProblem: () => {
+                const el = host.querySelector('.alert-danger, .controllab-error, .controllab-status');
+                return el ? el.textContent.trim().slice(0, 1000) : '';
+            },
+            getOutcome: () => (host.querySelector('.alert-danger, .controllab-error') ? 'error' : ''),
+        });
+    } catch (e) {
+        // Optional companion plugin: without local_labtutor the simulator works as before.
+    }
+}
+
+/**
  * Mount all unmounted ControlLab widgets of the page.
  *
  * @param {(object|null)} [work=null] optional server-side class view / live broadcast context
+ * @param {?object} [tutor=null] Lab Tutor config (local_labtutor), null when off
  */
-export async function init(work = null) {
+export async function init(work = null, tutor = null) {
     const nodes = Array.from(document.querySelectorAll('[data-controllab]:not([data-controllab-mounted])'));
     if (!nodes.length) {
         return;
@@ -59,14 +117,16 @@ export async function init(work = null) {
     nodes.filter((node) => !node.hasAttribute('data-controllab-mounted')).forEach((node, idx) => {
         node.setAttribute('data-controllab-mounted', '1');
         const program = embeddedProgram(node);
-        new Workspace(node, {
+        const mode = node.dataset.mode || 'sandbox';
+        const workspace = new Workspace(node, {
             program,
             preset: node.dataset.preset,
             work,
             workKey: node.dataset.preset || 'embed_' + idx,
             showPresets: node.dataset.presets ? node.dataset.presets !== '0' : !node.dataset.program,
             showAnalyzer: node.dataset.analyzer !== '0',
-            mode: node.dataset.mode || 'sandbox',
+            mode,
         });
+        addTutor(node, workspace, mode, tutor);
     });
 }
