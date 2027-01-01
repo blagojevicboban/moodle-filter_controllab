@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 - 2027-01-01
+
+- Optional Lab Tutor: with the plugin `local_labtutor` installed and switched on, a tutor character beside an exercise gives three levels of hints, never the solution. Without that plugin nothing changes.
+
 ## 1.1.0 - 2026-12-28
 - Performance: converted core engine and workspace modules (`model-lazy`, `sim-lazy`, `wiringcheck-lazy`, `workspace-lazy`) to true lazy loading and dynamically load optional panels (`presets`, `scene`, `sensorbench`, `wiring`, `fuzzyui`, `report`, `classlive`, `io`, `ident`) on demand, reducing Moodle `first.js` footprint by ~55 KB.
 - Server-side Class view and Follow the teacher: added `filter_controllab_work` and `filter_controllab_live` tables, capabilities, AJAX web services with separate-groups support, daily cleanup task, and full Moodle Privacy API support (retaining `BroadcastChannel` fallback outside Moodle). A refused broadcast or submission shows the error of the server.
